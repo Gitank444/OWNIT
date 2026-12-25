@@ -1,1 +1,107 @@
 @import "tailwindcss";
+@import "@fontsource/barlow/latin-400.css";
+@import "@fontsource/barlow/latin-500.css";
+@import "@fontsource/barlow/latin-600.css";
+@import "@fontsource/barlow-semi-condensed/latin-600.css";
+@import "@fontsource/barlow-semi-condensed/latin-700.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-600.css";
+@import "@xyflow/react/dist/base.css";
+
+/* A survey sheet: pale green-grey paper, blue-black ink, and few colours that each mean one thing. */
+:root {
+  --paper: #e9eeea; --sheet: #f8faf7; --line: #c3cec7; --pencil: #56645d; --ink: #14242a;
+  --water: #0b5a78; --water-soft: #d8e8ed; --land: #1f6446; --land-soft: #d3e6da; --ochre: #7d5200;
+  --ochre-soft: #f3e4c3; --flare: #b3290f; --flare-soft: #f9dcd3; --ai: #87295f; --ai-soft: #f5dfea;
+  --grid: #cfd9d2; color-scheme: light;
+}
+[data-theme="dark"] {
+  --paper: #0f191b; --sheet: #172427; --line: #33464a; --pencil: #9db0aa; --ink: #e6eee9;
+  --water: #7cc6de; --water-soft: #17394a; --land: #7fd0a5; --land-soft: #1b4433; --ochre: #e6b65a;
+  --ochre-soft: #463612; --flare: #ff8a6c; --flare-soft: #54231a; --ai: #ec9cc6; --ai-soft: #482037;
+  --grid: #243539; color-scheme: dark;
+}
+@theme inline {
+  --color-paper: var(--paper); --color-sheet: var(--sheet); --color-line: var(--line);
+  --color-pencil: var(--pencil); --color-ink: var(--ink); --color-water: var(--water);
+  --color-water-soft: var(--water-soft); --color-land: var(--land); --color-land-soft: var(--land-soft);
+  --color-ochre: var(--ochre); --color-ochre-soft: var(--ochre-soft); --color-flare: var(--flare);
+  --color-flare-soft: var(--flare-soft); --color-ai: var(--ai); --color-ai-soft: var(--ai-soft);
+  --font-sans: "Barlow", "Segoe UI", sans-serif;
+  --font-head: "Barlow Semi Condensed", "Barlow", "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", Consolas, monospace;
+}
+
+@layer base {
+  html { background: var(--paper); color: var(--ink); font-family: var(--font-sans); line-height: 1.5; }
+  body { min-height: 100vh; }
+  h1, h2, h3 { font-family: var(--font-head); font-weight: 700; line-height: 1.15; text-wrap: balance; }
+  h1 { font-size: 1.9rem; } h2 { font-size: 1.3rem; } h3 { font-size: 1.08rem; font-weight: 600; }
+  p { text-wrap: pretty; }
+  a { color: var(--water); }
+  button { cursor: pointer; } button:disabled { cursor: not-allowed; }
+  code { font-family: var(--font-mono); font-size: 0.9em; overflow-wrap: anywhere; }
+  :focus-visible { outline: 3px solid var(--water); outline-offset: 2px; }
+  h1:focus { outline: none; }
+}
+
+@layer components {
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.5rem;
+    padding: .4rem 1rem; border: 1.5px solid var(--ink); background: var(--sheet); color: var(--ink);
+    font-weight: 600; text-decoration: none; }
+  .btn:hover:not(:disabled) { background: var(--water-soft); }
+  .btn:disabled { opacity: .55; }
+  .btn-main { background: var(--ink); color: var(--sheet); }
+  .btn-main:hover:not(:disabled) { background: var(--water); border-color: var(--water); }
+  .btn-quiet { border-color: transparent; background: transparent; color: var(--water); padding-inline: .5rem; }
+  .btn-small { min-height: 2rem; padding: .15rem .6rem; font-size: .9rem; }
+  .btn[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+  .field { width: 100%; min-height: 2.6rem; padding: .4rem .75rem; border: 1.5px solid var(--pencil);
+    background: var(--sheet); color: var(--ink); }
+  .sheet { background: var(--sheet); border: 1px solid var(--line); }
+  .codebox { font-family: var(--font-mono); font-size: .82rem; line-height: 1.6; overflow: auto; background: var(--sheet);
+    border: 1px solid var(--line); tab-size: 4; }
+  .codeline { display: flex; white-space: pre; min-width: max-content; padding-right: 1rem; }
+  .codeline > span:first-child { flex: none; width: 3.2rem; padding-right: .8rem; text-align: right; color: var(--pencil);
+    user-select: none; border-right: 1px solid var(--line); margin-right: .7rem; }
+  .codeline[data-hot="true"] { background: var(--ochre-soft); box-shadow: inset 4px 0 0 var(--ochre); }
+  .pick { display: flex; align-items: flex-start; gap: .7rem; width: 100%; padding: .6rem .8rem; text-align: left;
+    border: 1.5px solid var(--line); background: var(--sheet); }
+  .pick:hover { border-color: var(--pencil); }
+  .pick:has(input:checked) { border-color: var(--ink); background: var(--water-soft); }
+  .pick:has(input:focus-visible) { outline: 3px solid var(--water); outline-offset: 2px; }
+  .pick input { margin-top: .3rem; accent-color: var(--water); flex: none; width: 1rem; height: 1rem; }
+}
+
+/* Plots on the map. The drawing gets more complete as ownership is proven. */
+.plot { width: 100%; height: 100%; display: flex; align-items: center; gap: .45rem; padding: 0 .6rem; text-align: left;
+  background: var(--paper); border: 1px solid var(--line); color: var(--pencil); font-size: 13px; }
+.plot .plot-name { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plot:hover, .plot[data-chosen="true"] { outline: 2px solid var(--water); outline-offset: 1px; }
+.plot[data-state="seen"] { border-color: var(--pencil); background: var(--sheet); }
+.plot[data-state="practised"] { border: 1.5px solid var(--ochre); color: var(--ink);
+  background: repeating-linear-gradient(135deg, var(--ochre-soft) 0 3px, var(--sheet) 3px 9px); }
+.plot[data-state="owned"] { border: 2.5px solid var(--land); color: var(--ink); background: var(--land-soft); font-weight: 600; }
+.plot[data-dim="true"] { opacity: .35; }
+.plot[data-tone="target"], .plot[data-tone="will"] { border: 2.5px solid var(--flare); background: var(--flare-soft); color: var(--ink); opacity: 1; }
+.plot[data-tone="may"] { border: 2.5px dashed var(--flare); background: var(--sheet); color: var(--ink); opacity: 1; }
+.plot[data-tone="safe"] { border: 1.5px solid var(--land); background: var(--sheet); color: var(--ink); }
+.plot[data-tone="now"] { border: 3px solid var(--water); background: var(--water-soft); color: var(--ink); opacity: 1; }
+.plot[data-tone="past"] { border: 1.5px solid var(--water); background: var(--sheet); color: var(--ink); }
+.plot, .parcel-name { pointer-events: all; } /* React Flow switches this off for nodes that cannot be selected */
+.plot, .parcel { transition: background-color .35s, border-color .35s, opacity .35s; }
+.parcel { width: 100%; height: 100%; border: 1px solid var(--line); background: color-mix(in srgb, var(--sheet) 55%, transparent); }
+.parcel[data-level="folder"] { border: 1px solid var(--pencil); background: transparent; }
+.parcel-name { display: flex; align-items: center; gap: .4rem; width: 100%; height: 26px; padding: 0 .5rem; text-align: left;
+  font-family: var(--font-mono); font-size: 11.5px; color: var(--pencil); white-space: nowrap; overflow: hidden; }
+.react-flow { --xy-edge-stroke: var(--pencil); background: transparent !important; --xy-background-color: transparent; }
+.react-flow__background { background: transparent !important; }
+.react-flow__handle { opacity: 0; pointer-events: none; min-width: 1px; min-height: 1px; width: 1px; height: 1px; border: 0; }
+.react-flow__attribution { background: transparent; color: var(--pencil); font-size: 10px; }
+.react-flow__attribution a { color: var(--pencil); }
+.react-flow__controls { box-shadow: none; border: 1px solid var(--line); }
+.react-flow__controls-button { background: var(--sheet); border: 0; border-bottom: 1px solid var(--line); color: var(--ink); fill: currentColor; width: 30px; height: 30px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+}

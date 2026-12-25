@@ -129,7 +129,8 @@ class ImpactEngine:
             if edge.kind in {"calls", "handles"} and target.kind in {"function", "graph"}:
                 verb = "handles the request with" if source.kind == "endpoint" and edge.kind == "handles" else (
                     "runs" if source.kind in {"entry", "graph_node", "endpoint"} else "calls")
-                add(edge.dst, edge.src, edge, f"{source.name} {verb} {target.name}", weak)
+                who = f"the step “{source.name}”" if source.kind == "graph_node" else source.name
+                add(edge.dst, edge.src, edge, f"{who} {verb} {target.name}", weak)
             elif edge.kind == "handles" and target.kind == "file":
                 add(edge.dst, edge.src, edge, f"{source.name} runs {target.id}", weak)
             elif edge.kind == "depends" and target.kind == "function":
