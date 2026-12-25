@@ -36,5 +36,16 @@
     ["GET /shadow", "/shadow", {}],
     ["GET /order/{customer_id}", "/order/7", {}],
     ["GET /customer/{customer_id}", "/customer/7", {}]
+  ]},
+  "holdout": {"app": "web.app:app", "requests": [
+    ["GET /v1/plan", "/v1/plan", {}],
+    ["GET /v1/plan", "/v1/plan?order=short", {}],
+    ["GET /v1/stats", "/v1/stats", {}],
+    ["GET /v1/tasks", "/v1/tasks?size=5", {}],
+    ["GET /v1/tasks/{title}", "/v1/tasks/Read%20chapter%201", {}],
+    ["POST /v1/tasks/{title}", "/v1/tasks/Revise", {}],
+    ["GET /v1/remind/{title}", "/v1/remind/Read%20chapter%201", {}],
+    ["GET /v1/missing", "/v1/missing", {}],
+    ["GET /v1/stream", "/v1/stream", {}]
   ]}
 }
