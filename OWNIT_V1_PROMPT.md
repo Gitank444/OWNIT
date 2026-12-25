@@ -1,0 +1,1 @@
+Read OWNIT_V1_PROMPT.md completely and follow it from start to finish. It is my full request. I am asleep, so don't ask me questions.

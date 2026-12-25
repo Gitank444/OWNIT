@@ -1,0 +1,8 @@
+-r requirements.txt
+pytest
+pytest-xdist
+httpx
+ruff
+mypy
+# Only needed to run our own fixture apps in the mutation check:
+langgraph
