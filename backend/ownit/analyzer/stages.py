@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 
-
 # A call that sends a request to a language model.
 CALLS_MODEL = (
     r"(chat\.completions\.create|completions\.create|responses\.create|messages\.(create|stream)|"
