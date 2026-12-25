@@ -59,6 +59,7 @@ LG_NODES = {
     "retrieve": _NODES + "retrieve_node", "grade": _NODES + "grade_node", "rewrite": _NODES + "rewrite_node",
     "generate": _NODES + "generate_node", "give_up": _NODES + "give_up_node",
 }
+LG_ROUTERS = {"grade": _NODES + "route_after_grade"}
 LG_NEXT = {
     ("START", "retrieve"), ("retrieve", "grade"), ("grade", "generate"), ("grade", "rewrite"),
     ("grade", "give_up"), ("rewrite", "retrieve"), ("generate", "END"), ("give_up", "END"),
@@ -85,6 +86,13 @@ FLOWS = {
         _NODES + "rewrite_node", _NODES + "expand_words", _NODES + "give_up_node",
         _ASK + "list_sources",
     ],
+}
+
+# (caller, function, parameter): value that is really passed
+VALUES = {
+    ("app/ingest/splitter.py::split_documents", "app/ingest/splitter.py::split_text", "size"): "220",
+    ("app/ingest/splitter.py::split_documents", "app/ingest/splitter.py::split_text", "overlap"): "40",
+    (_NODES + "retrieve_node", "app/rag/retriever.py::retrieve", "k"): "4",
 }
 
 _RAG = {"POST /ask", "GET /search"}

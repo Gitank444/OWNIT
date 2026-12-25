@@ -347,7 +347,7 @@ class Walker:
                 if found:
                     self.load(found.path, found.root, found.certain, node, ctx)
                 else:
-                    self.package_edge(ctx, alias.name, node, "imports")
+                    self.outside_import(alias.name, node, ctx)
             return
         if node.module == "__future__":
             return
@@ -356,11 +356,7 @@ class Walker:
         else:
             found = self.r.index.absolute(self.file, node.module or "")
         if not found:
-            if node.level == 0:
-                self.package_edge(ctx, node.module or "", node, "imports")
-            else:
-                self.graph.facts.append({"kind": "missing_import", "file": self.file, "line": node.lineno,
-                                         "text": ast.unparse(node)})
+            self.outside_import(node.module or "", node, ctx)
             return
         self.load(found.path, found.root, found.certain, node, ctx)
         for alias in node.names:
@@ -383,6 +379,14 @@ class Walker:
             config = f"{found.path}::{alias.name}"
             if config in self.config_ids:
                 self.edge(ctx, config, "imports", node, "imported name", found.certain, symbol=True, direct=True)
+
+    def outside_import(self, dotted: str, node: ast.Import | ast.ImportFrom, ctx: Ctx) -> None:
+        relative = isinstance(node, ast.ImportFrom) and node.level > 0
+        if relative or self.r.is_local(self.file, dotted):
+            self.graph.facts.append({"kind": "missing_import", "file": self.file, "line": node.lineno,
+                                     "text": ast.unparse(node), "guarded": ctx.guarded})
+        else:
+            self.package_edge(ctx, dotted, node, "imports")
 
     def star_import(self, path: str, node: ast.stmt, ctx: Ctx) -> None:
         """A star import fails only for a missing name that __all__ promises."""

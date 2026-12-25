@@ -287,28 +287,29 @@ class Resolver:
     def is_depends(self, call: ast.Call, scope: Scope) -> bool:
         return any(v.kind == "ext" and v.ref in DEPENDS for v in self.eval(call.func, scope))
 
-    def alias_target(self, expr: ast.expr, scope: Scope, depth: int = 0) -> tuple[ast.expr, Scope]:
+    def alias_target(self, expr: ast.expr, scope: Scope) -> tuple[ast.expr, Scope]:
         """Follow `Name = <expr>` to the expression and the scope it was written in, through imports."""
         if isinstance(expr, ast.Attribute):  # deps.DbDep
             for base in self.eval(expr.value, scope):
-                if base.kind == "module" and base.ref in self.builders and depth < 8:
-                    return self.alias_target(ast.Name(expr.attr), self.builders[base.ref].module, depth + 1)
-        if not isinstance(expr, ast.Name) or depth >= 8:
-            return expr, scope
-        current: Scope | None = scope
-        while current:
-            bindings = current.bindings.get(expr.id, [])
-            if len(bindings) == 1:
-                binding = bindings[0]
-                if binding.kind == "from":
-                    path = self.module_of(current.file, binding)
-                    if path in self.builders:
-                        return self.alias_target(ast.Name(binding.symbol), self.builders[path].module, depth + 1)
-                if binding.kind == "assign" and isinstance(binding.node, ast.expr):
-                    return binding.node, current
-                return expr, scope
-            current = current.parent
+                if base.kind == "module" and base.ref in self.builders:
+                    return self._alias(expr.attr, self.builders[base.ref].module) or (expr, scope)
+        if isinstance(expr, ast.Name):
+            return self._alias(expr.id, scope) or (expr, scope)
         return expr, scope
+
+    def _alias(self, name: str, scope: Scope, depth: int = 0) -> tuple[ast.expr, Scope] | None:
+        current: Scope | None = scope
+        while current and name not in current.bindings:
+            current = current.parent
+        if not current or len(current.bindings[name]) != 1 or depth > 8:
+            return None
+        binding = current.bindings[name][0]
+        if binding.kind == "from":
+            path = self.module_of(current.file, binding)
+            return self._alias(binding.symbol, self.builders[path].module, depth + 1) if path in self.builders else None
+        if binding.kind == "assign" and isinstance(binding.node, ast.expr):
+            return binding.node, current
+        return None
 
     # --- modules ---------------------------------------------------------------------------
 
@@ -319,11 +320,16 @@ class Resolver:
             found = self.index.absolute(file, binding.module)
         return found.path if found else None
 
+    def is_local(self, file: str, dotted: str) -> bool:
+        """Does the first part of a dotted name belong to the project?"""
+        found = self.index.absolute(file, dotted.split(".")[0])
+        return found is not None and not found.path.endswith("/")
+
     def _import_value(self, file: str, dotted: str) -> list[Value]:
         found = self.index.absolute(file, dotted)
         if found:
             return [Value("module", found.path, found.certain)]
-        return [Value("ext", dotted)]
+        return [] if self.is_local(file, dotted) else [Value("ext", dotted)]
 
     def from_values(self, file: str, binding: Binding) -> list[Value]:
         if binding.level:
@@ -333,6 +339,8 @@ class Resolver:
         else:
             found = self.index.absolute(file, binding.module)
             if not found:
+                if self.is_local(file, binding.module):
+                    return []  # a project module that does not exist
                 return [Value("ext", f"{binding.module}.{binding.symbol}")]
         values = self.module_attr(found.path, binding.symbol)
         return values if found.certain else [replace(v, certain=False) for v in values]

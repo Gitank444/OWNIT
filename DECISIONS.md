@@ -11,3 +11,6 @@ Each entry: what, why, and the alternative that was not taken.
 7. **The mutation check runs many changes per process** (36), because starting Python with langgraph is the slow part. Compared with one process per change: 377 of 377 observations identical. `--isolated` keeps the slow mode available.
 8. **"May break" has two causes that are kept apart**: a branch or loop we can see (a fact), and doubt about a link. Questions accept the first ("can fail") and are never asked when there is any of the second.
 9. **`except A, B:` (Python 3.14) is rewritten in memory** so that our 3.12 parser can read newer repos. *Alternative:* reporting those files as broken, which lost whole apps.
+10. **Core functions are only those that can be proven** (at least two kinds of question exist). Otherwise 100% would be impossible and the score would be unfair. *Alternative:* list all important functions and leave some stuck at "Practised".
+11. **Crash questions are not asked about the endpoint's own function**, because the answer is in the question.
+12. **"Delete" questions have an option "None. The error only comes later"**, because knowing when an error appears is half of understanding imports.

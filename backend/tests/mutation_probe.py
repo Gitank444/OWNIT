@@ -21,6 +21,7 @@ from pathlib import Path
 root = ""
 
 started: Counter[str] = Counter()
+fresh: list[str] = []  # functions in the order they first started, for one request
 unwound: Counter[str] = Counter()
 mon = sys.monitoring
 TOOL = 3
@@ -38,6 +39,8 @@ def on_start(code, offset):
     if name is None:
         return mon.DISABLE
     started[name] += 1
+    if name not in fresh:
+        fresh.append(name)
 
 
 def on_unwind(code, offset, error):
@@ -66,7 +69,7 @@ def observe(spec):
     started.clear()
     unwound.clear()
     mon.set_events(TOOL, mon.events.PY_START | mon.events.PY_UNWIND)
-    result = {"endpoints": [], "files": {}, "entries": {}, "started_error": None}
+    result = {"endpoints": [], "orders": [], "files": {}, "entries": {}, "started_error": None}
     module, _, attribute = spec["app"].partition(":")
     try:
         from fastapi.testclient import TestClient
@@ -74,8 +77,10 @@ def observe(spec):
         app = getattr(importlib.import_module(module), attribute)
         with TestClient(app, raise_server_exceptions=False) as client:
             for name, url, kwargs in spec["requests"]:
+                fresh.clear()
                 response = client.request(name.split()[0], url, **kwargs)
                 result["endpoints"].append([name, response.status_code, response.text])
+                result["orders"].append([name, list(fresh)])
     except BaseException as error:  # noqa: BLE001 - any failure to start is a result here
         result["started_error"] = f"{type(error).__name__}: {error}"[:300]
         result["endpoints"] = [[name, 0, ""] for name, _, _ in spec["requests"]]

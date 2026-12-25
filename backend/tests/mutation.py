@@ -175,7 +175,8 @@ def targets(graph: Graph, engine: ImpactEngine) -> list[tuple[Node, Scenario]]:
             if engine.supports(scenario, node)]
 
 
-def check(names: list[str], isolated: bool = False) -> tuple[Report, list[dict[str, Any]]]:
+def check(names: list[str], isolated: bool = False) -> tuple[Report, dict[Change, dict[str, Any]]]:
+    """Returns the report, and what was really observed for each change."""
     report, began = Report(), time.monotonic()
     impacts: list[tuple[str, Impact]] = []
     changes: list[Change] = [(name, None, None) for name in names]
@@ -194,7 +195,7 @@ def check(names: list[str], isolated: bool = False) -> tuple[Report, list[dict[s
         compare(report, fixture_graph(name), impact, bases[name], real)
         report.mutations += 1
     report.seconds = time.monotonic() - began
-    return report, results
+    return report, dict(zip(changes, results, strict=True))
 
 
 def percent(part: int, whole: int) -> str:
@@ -222,7 +223,7 @@ def main() -> None:
     names = [a for a in sys.argv[1:] if (FIXTURES / a).is_dir()] or sorted(p.name for p in FIXTURES.iterdir() if p.is_dir())
     report, results = check(names, "--isolated" in sys.argv)
     if "--raw" in sys.argv:  # every observation, for comparing the two modes
-        Path(sys.argv[sys.argv.index("--raw") + 1]).write_text(json.dumps(results, indent=1), encoding="utf-8")
+        Path(sys.argv[sys.argv.index("--raw") + 1]).write_text(json.dumps(list(results.values()), indent=1), encoding="utf-8")
     text = table(report)
     print(text)
     print(names)

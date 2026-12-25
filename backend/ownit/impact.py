@@ -38,6 +38,7 @@ class Link:
     line: int
     text: str
     weak: str = ""  # why it is only "may"
+    doubt: bool = False  # "may" because we are unsure, not because of a branch we can see
 
 
 @dataclass
@@ -64,6 +65,12 @@ class Impact:
         }
 
 
+def _only_a_branch(edge: Edge) -> bool:
+    """True if a branch or loop is the one thing that weakens this edge."""
+    others = ("guarded", "deferred", "lazy", "star_args")
+    return edge.certain and bool(edge.attrs.get("conditional")) and not any(edge.attrs.get(k) for k in others)
+
+
 def _weakness(edge: Edge, *ignore: str) -> str:
     """Why this edge is not a sure thing. Empty when it is."""
     attrs = edge.attrs
@@ -80,6 +87,12 @@ def _weakness(edge: Edge, *ignore: str) -> str:
     return ""
 
 
+def _seed(edge: Edge, text: str, weak: str, certain_target: bool) -> Link:
+    """A line that fails first. `certain_target`: nothing about the changed function itself is unclear."""
+    doubt = bool(weak) and not (certain_target and _only_a_branch(edge))
+    return Link("", edge.src, "may" if weak else "will", edge.file, edge.line, text, weak, doubt)
+
+
 class ImpactEngine:
     def __init__(self, graph: Graph) -> None:
         self.graph = graph
@@ -93,7 +106,7 @@ class ImpactEngine:
             effect = self.graph.nodes[link.effect]
             if effect.kind == "endpoint" and effect.confidence != "certain" and link.level == "will":
                 link = Link(link.cause, link.effect, "may", link.file, link.line, link.text,
-                            "we are not sure this endpoint is part of the app")
+                            "we are not sure this endpoint is part of the app", True)
             index[link.cause].append(link)
         return index
 
@@ -102,7 +115,8 @@ class ImpactEngine:
         nodes = self.graph.nodes
 
         def add(cause: str, effect: str, edge: Edge, text: str, weak: str) -> None:
-            found.append(Link(cause, effect, "may" if weak else "will", edge.file, edge.line, text, weak))
+            doubt = bool(weak) and (not _only_a_branch(edge) or bool(nodes[edge.dst].attrs.get("opaque")))
+            found.append(Link(cause, effect, "may" if weak else "will", edge.file, edge.line, text, weak, doubt))
 
         for edge in self.graph.edges:
             source, target = nodes[edge.src], nodes[edge.dst]
@@ -148,7 +162,7 @@ class ImpactEngine:
                 if init != path:
                     weak = "" if used_as_module else "it may be run directly as a script"
                     found.append(Link(init, path, "may" if weak else "will", init, 1,
-                                      f"{path} is inside this package, so __init__.py runs first", weak))
+                                      f"{path} is inside this package, so __init__.py runs first", weak, bool(weak)))
         return found
 
     def _app_links(self) -> list[Link]:
@@ -158,7 +172,7 @@ class ImpactEngine:
             if app_file:
                 weak = "" if node.attrs["app_sure"] else "we are not sure which file starts the app"
                 found.append(Link(app_file, node.id, "may" if weak else "will", app_file, 1,
-                                  f"the server cannot start without {app_file}", weak))
+                                  f"the server cannot start without {app_file}", weak, bool(weak)))
             startup = node.attrs.get("startup")
             if startup:
                 entry = self.graph.nodes[startup]
@@ -179,7 +193,7 @@ class ImpactEngine:
                 weak = "only some paths through the graph reach this step"
             info = self.graph.nodes[step]
             found.append(Link(step, node.id, "may" if weak else "will", info.file, info.line,
-                              f"the graph runs the step “{info.name}”", weak))
+                              f"the graph runs the step “{info.name}”", weak, not complete))
         return found
 
     # --- where the failure starts ------------------------------------------------------------
@@ -211,13 +225,14 @@ class ImpactEngine:
             weak = "it passes * arguments, which might include the new one"
         if not weak and target.attrs.get("opaque"):
             weak = f"the decorator @{target.attrs['opaque'][0]} may supply the argument"
+        certain_target = not target.attrs.get("opaque")
         if edge.kind == "depends" or source.kind == "endpoint" and edge.kind == "handles":
             text = "FastAPI now expects the new parameter in the request, so today's requests are rejected"
         elif source.kind == "graph_node":
             text = f"the step “{source.name}” calls {target.name} with only the state"
         else:
             text = f"{source.name} calls {target.name} without the new argument"
-        return Link("", edge.src, "may" if weak else "will", edge.file, edge.line, text, weak)
+        return _seed(edge, text, weak, certain_target)
 
     def _delete_seed(self, edge: Edge, source: Node, target: Node) -> Link | None:
         name = target.name.split(".")[-1]
@@ -226,7 +241,7 @@ class ImpactEngine:
             if source.kind not in {"endpoint", "entry"}:
                 return None  # graph steps fail where add_node mentions the name, which is its own edge
             text = f"{source.name} has no function any more"
-            return Link("", edge.src, "may" if weak else "will", edge.file, edge.line, text, weak)
+            return _seed(edge, text, weak, False)
         if edge.kind == "imports":
             if not (edge.attrs.get("symbol") and edge.attrs.get("direct")):
                 return None
@@ -255,14 +270,16 @@ class ImpactEngine:
             weak = "Python falls back to the parent class's version"
         if not weak and target.attrs.get("method") and target.attrs.get("outside_base"):
             weak = "a parent class from an outside package may define it too"
-        return Link("", edge.src, "may" if weak else "will", edge.file, edge.line, text, weak)
+        fallback = any(target.attrs.get(k) for k in ("redefined", "parent_defines"))
+        fallback = fallback or bool(target.attrs.get("method") and target.attrs.get("outside_base"))
+        return _seed(edge, text, weak, not fallback)
 
     def _abstract_seeds(self, target: Node) -> list[Link]:
         """Deleting the implementation of an abstract method makes the class impossible to create."""
         owner = target.id.rpartition(".")[0]
         return [
             Link("", edge.src, "may", edge.file, edge.line, f"creates {self.graph.nodes[owner].name}",
-                 "the class may be incomplete without this method")
+                 "the class may be incomplete without this method", True)
             for edge in self.graph.into.get(owner, []) if edge.attrs.get("creates")
         ]
 
@@ -303,6 +320,29 @@ class ImpactEngine:
             )
         impact.open_reasons = self._open_reasons(scenario, target, set(level))
         return impact
+
+    def reach(self, scenario: Scenario, target_id: str, doubtful: bool) -> set[str]:
+        """Everything that can fail. With doubtful=False, only through links we are sure exist."""
+        seeds = [s for s in self._seeds(scenario, self.graph.nodes[target_id]) if doubtful or not s.doubt]
+        found = {s.effect for s in seeds}
+        pending = list(found)
+        while pending:
+            for link in self.links.get(pending.pop(), []):
+                if link.effect not in found and (doubtful or not link.doubt):
+                    found.add(link.effect)
+                    pending.append(link.effect)
+        return found - {target_id}
+
+    def settled(self, impact: Impact, *kinds: str) -> set[str] | None:
+        """The nodes of these kinds that can fail, or None when doubt could change the answer."""
+        if impact.open_reasons:
+            return None
+        sure, everything = (
+            {i for i in self.reach(impact.scenario, impact.target, doubtful)
+             if self.graph.nodes[i].kind in kinds and not self.graph.nodes[i].attrs.get("test")}
+            for doubtful in (False, True)
+        )
+        return sure if sure == everything else None
 
     def _spread(self, seeds: list[Link], wanted: Level, came_from: dict[str, Link], level: dict[str, Level]) -> None:
         queue: deque[str] = deque()

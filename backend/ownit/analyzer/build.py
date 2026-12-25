@@ -50,7 +50,7 @@ def analyze(snapshot: Snapshot, progress: Progress = _quiet) -> Graph:
         except (SyntaxError, ValueError, RecursionError) as error:
             line = getattr(error, "lineno", None) or 1
             message = getattr(error, "msg", None) or "this file is too complex to read"
-            words = sorted(set(re.findall(r"[A-Za-z_]\w{2,}", source.text)))[:5000]  # who might be used in there
+            words = sorted(set(re.findall(r"[A-Za-z_]\w*", source.text)))[:5000]  # who might be used in there
             graph.errors.append({"file": source.path, "line": line, "message": str(message), "words": words,
                                  "test": is_test(source.path)})
             graph.nodes[source.path].attrs["error"] = str(message)
