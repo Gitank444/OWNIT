@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ownit.config import Limits
+from ownit.config import Limits, Settings
 from ownit.ingest import (
     IngestError,
     clone,
@@ -14,7 +14,11 @@ from ownit.ingest import (
     read_folder,
     remove_tree,
 )
+from ownit.project import Library
+from ownit.report import build_report
 from ownit.secrets import mask_secrets
+from ownit.store import Store
+from tests.helpers import folder
 
 LIMITS = Limits()
 
@@ -172,3 +176,21 @@ def test_secrets_are_masked_in_place(code: str) -> None:
 )
 def test_normal_code_is_not_masked(code: str) -> None:
     assert mask_secrets(code) == (code, [])
+
+
+def test_reading_a_project_never_runs_it(tmp_path: Path) -> None:
+    """Every file leaves a mark if it is ever executed or imported. We use every part of OwnIt, then look."""
+    mark = tmp_path / "it-ran.txt"
+    boom = f"open({str(mark)!r}, 'a').write(__name__)\n"
+    app = boom + ("import helper\nfrom fastapi import FastAPI\napp = FastAPI()\n\n@app.get('/a')\ndef page(x: int):\n"
+                  "    return helper.load(x)\n")
+    files = {"main.py": app, "helper.py": boom + "def load(x):\n    return x\n", "setup.py": boom, "conftest.py": boom,
+             "__init__.py": boom, "sitecustomize.py": boom, "pkg/__init__.py": boom, "pkg/__main__.py": boom,
+             "requirements.txt": "-e .\n", "pyproject.toml": "[build-system]\nrequires = []\nbuild-backend = 'main'\n"}
+    project = Library(Settings(data_dir=tmp_path / "data"), Store(tmp_path / "data")).add(
+        "folder", str(folder(tmp_path / "repo", files)))
+    bank = project.bank(0)
+    assert bank.all and project.flow("GET /a").steps and build_report(project)["questions"]
+    for question in bank.all.values():
+        project.answer(question, question.answer, "practice")
+    assert "helper.py::load" in project.graph.nodes and not mark.exists()

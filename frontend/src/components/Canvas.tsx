@@ -39,7 +39,7 @@ function Plot({ data: { box } }: NodeProps<BoxNode>) {
       >
         {box.counted && !tone && <StateMark state={box.state} />}
         {tone && <ToneMark tone={tone} />}
-        <span className="plot-name">{box.label}</span>
+        <span className="plot-name">{box.label}</span>{" "}
         {(mark ?? box.note) && <span className="ml-auto whitespace-nowrap text-[11.5px]">{mark ?? box.note}</span>}
       </button>
     </>

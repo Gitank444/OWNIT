@@ -65,7 +65,7 @@ function Attempt({ data, target, scenario }: { data: BreakTargets; target: Break
   const endpoints = data.options.every((o) => o.kind === "endpoint");
   return (
     <div className="mx-auto grid max-w-6xl gap-6 p-4 md:p-6 lg:grid-cols-2">
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
         <Title sub={<FromCode file={target.file} line={target.line} />}>Break <span className="font-mono text-[0.85em]">{target.name}</span></Title>
         <fieldset>
           <legend className="font-head text-lg font-semibold">What happens to it?</legend>
@@ -76,7 +76,7 @@ function Attempt({ data, target, scenario }: { data: BreakTargets; target: Break
         {detail.data?.code ? <Code block={detail.data.code} className="max-h-[22rem]" /> : detail.error ? <Problem text={detail.error} retry={detail.reload} /> : <Loading />}
         <a href={link(summary.id, "break")} className="inline-block">Choose another function</a>
       </div>
-      <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <form className="min-w-0" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <fieldset disabled={sending}>
           <legend className="font-head text-2xl font-bold">Your prediction</legend>
           <p className="mb-3 mt-1"><code>{target.name}</code> {SCENARIOS[scenario].says}. Which {endpoints ? "endpoints" : "start points"} can fail? Choose all that apply.</p>
@@ -110,7 +110,7 @@ function Outcome({ data, result, picked, again }: { data: BreakTargets; result: 
   const tests = impact.affected.filter((a) => a.test && a.kind === "function");
   const shown = focus ? affected.get(focus) : undefined;
   return (
-    <div className="grid h-full gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
+    <div className="grid h-full gap-4 *:min-w-0 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
       <div className="flex min-h-0 min-w-0 flex-col">
         <Canvas key={run} drawing={drawing} painted={painted} chosen={focus} choose={(id) => { if (affected.has(id)) setFocus(id); }} className="hidden min-h-96 flex-1 border border-line md:block"
           label="How the break spreads. The same result is listed beside the map." />

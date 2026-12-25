@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import socket
+import sys
 import threading
 import webbrowser
 
@@ -12,12 +14,20 @@ from ownit.api.app import create_app
 from ownit.config import load_settings
 
 
+def port_is_free(host: str, port: int) -> bool:
+    with socket.socket() as probe:
+        return probe.connect_ex((host, port)) != 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ownit")
     parser.add_argument("--no-browser", action="store_true", help="do not open a browser tab")
     args = parser.parse_args()
     settings = load_settings()
     url = f"http://{settings.host}:{settings.port}"
+    if not port_is_free(settings.host, settings.port):
+        sys.exit(f"Port {settings.port} is already in use. If OwnIt is already running, open {url}.\n"
+                 "Otherwise choose another port: set OWNIT_PORT=8400 and start again.")
     if not args.no_browser:
         threading.Timer(1.5, webbrowser.open, args=(url,)).start()
     print(f"OwnIt is running at {url}  (press Ctrl+C to stop)")

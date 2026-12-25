@@ -66,7 +66,7 @@ function QuestionCard({ question, seed, place, answered, next, last }: { questio
     return now.includes(id) ? now.filter((g) => g !== id) : [...now.filter((g) => g !== "none"), id];
   });
   return (
-    <div className={`mx-auto grid gap-6 p-4 md:p-8 ${verdict ? "max-w-7xl lg:grid-cols-2" : "max-w-3xl"}`}>
+    <div className={`mx-auto grid gap-6 p-4 *:min-w-0 md:p-8 ${verdict ? "max-w-7xl lg:grid-cols-2" : "max-w-3xl"}`}>
       <form onSubmit={(e) => { e.preventDefault(); if (!verdict) submit(); }}>
         <p className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-pencil"><span>{place}</span><span>{KIND_NAMES[question.kind]}</span><FromCode /></p>
         <Title sub={question.mode === "multi" ? "Choose all that apply." : question.mode === "order" ? "Use the buttons to move a function up or down." : undefined}><span className="text-2xl font-semibold"><Rich text={question.prompt} /></span></Title>

@@ -77,7 +77,7 @@ function Player({ flow }: { flow: Flow }) {
   const caller = step.parent >= 0 ? steps[step.parent]! : null;
   const services = step.services.map((s) => ({ ...s, does: Object.entries(SERVICES).find(([k]) => s.service.toLowerCase().includes(k))?.[1] ?? `uses ${s.service}` }));
   return (
-    <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,27rem)]" onKeyDown={(e) => {
+    <div className="grid min-h-0 flex-1 gap-4 *:min-w-0 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,27rem)]" onKeyDown={(e) => {
       if ((e.target as HTMLElement).closest("select, input")) return;
       if (e.key === "ArrowRight") move(at + 1);
       if (e.key === "ArrowLeft") move(at - 1);
