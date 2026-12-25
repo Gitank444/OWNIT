@@ -195,3 +195,52 @@ def test_analysing_never_runs_the_code(tmp_path: Path) -> None:
 
     analyze(read_folder(root, "x", Limits()))
     assert not marker.exists()
+
+
+def test_app_and_graph_passed_to_helpers() -> None:
+    graph = graph_of({
+        "main.py": "from fastapi import FastAPI\nfrom setup import add_routes\napp = FastAPI()\nadd_routes(app)\n",
+        "setup.py": "from fastapi import FastAPI\ndef add_routes(app: FastAPI):\n    @app.get('/x')\n    def x(): pass\n",
+        "g.py": LG + (
+            "def a(s): return s\ndef build():\n    g = StateGraph(dict)\n    fill(g)\n    return g.compile()\n"
+            "def fill(g: StateGraph):\n    g.add_node('a', a)\n    g.add_edge(START, 'a')\n    g.add_edge('a', END)\n"
+        ),
+    })
+    assert endpoints(graph) == {"GET /x": "certain"}
+    assert graph.nodes["graph:g.py::g"].attrs["complete"]
+    assert nexts(graph) == {("START", "a"), ("a", "END")}
+
+
+def test_annotated_alias_from_another_file() -> None:
+    """The inner function is only known in the file that defines the alias."""
+    graph = graph_of({
+        "deps.py": (
+            "from typing import Annotated\nfrom fastapi import Depends\nclass Repo:\n    def all(self): return []\n"
+            "def get_repo():\n    return Repo()\nRepoDep = Annotated[Repo, Depends(get_repo)]\n"
+        ),
+        "main.py": (
+            "import deps\nfrom deps import RepoDep\nfrom fastapi import FastAPI\napp = FastAPI()\n"
+            "@app.get('/a')\ndef a(repo: RepoDep):\n    return repo.all()\n"
+            "@app.get('/b')\ndef b(repo: deps.RepoDep):\n    return repo.all()\n"
+        ),
+    })
+    assert pairs(graph, "depends", "certain") == {("main.py::a", "deps.py::get_repo"), ("main.py::b", "deps.py::get_repo")}
+    assert {("main.py::a", "deps.py::Repo.all"), ("main.py::b", "deps.py::Repo.all")} <= pairs(graph, "calls", "certain")
+
+
+def test_newer_except_syntax_is_read() -> None:
+    graph = graph_of({"a.py": "def f():\n    try:\n        g()\n    except KeyError, ValueError:\n        pass\ndef g(): pass\n"})
+    assert not graph.errors and ("a.py::f", "a.py::g") in pairs(graph, "calls")
+
+
+def test_local_folder_does_not_hide_an_installed_package() -> None:
+    graph = graph_of({"app/__init__.py": "", "app/alembic/versions/one.py": "from alembic import op\nop.create_table('x')\n"})
+    assert "pkg:alembic" in graph.nodes and graph.call_counts["external"] == 1
+
+
+def test_wrappers_and_callbacks_are_possible_calls() -> None:
+    graph = graph_of({"a.py": (
+        "def deco(f):\n    def wrap(*a):\n        return f(*a)\n    return wrap\n@deco\ndef g(): pass\n"
+        "def key(x): return x\ndef main():\n    g()\n    print(sorted([1], key=key))\n    callable(key)\n"
+    )})
+    assert {("a.py::main", "a.py::deco.wrap"), ("a.py::main", "a.py::key")} <= pairs(graph, "calls", "possible")

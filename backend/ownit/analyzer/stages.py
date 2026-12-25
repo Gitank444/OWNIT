@@ -6,6 +6,14 @@ import re
 
 STAGES = ["load", "split", "embed", "store", "retrieve", "prompt", "model"]
 
+# A call that sends a request to a language model.
+CALLS_MODEL = (
+    r"(chat\.completions\.create|completions\.create|responses\.create|messages\.(create|stream)|"
+    r"generate_content|litellm\.a?completion|ollama\.(chat|generate))$|"
+    r"\.(Chat[A-Z]\w+|init_chat_model|HuggingFacePipeline|OllamaLLM|OpenAI)\(\)"
+    r"(\.(bind_tools|with_structured_output)\(\))?\.(a?invoke|a?stream|a?batch)$"
+)
+
 _RULES: list[tuple[str, re.Pattern[str]]] = [
     ("load", re.compile(r"(Loader|PdfReader|SimpleDirectoryReader)\(?\)?$|DocumentConverter")),
     ("split", re.compile(r"(TextSplitter|SentenceSplitter|split_documents|split_text|from_tiktoken_encoder)$")),
@@ -14,14 +22,12 @@ _RULES: list[tuple[str, re.Pattern[str]]] = [
     ("retrieve", re.compile(r"(as_retriever|similarity_search\w*|max_marginal_relevance_search|query_points|"
                             r"get_relevant_documents|as_query_engine|Retriever|CrossEncoder)$|"
                             r"^(chromadb|faiss|pinecone|qdrant_client|weaviate)\..*\.(query|search)$")),
-    ("store", re.compile(r"^(langchain_(community|chroma|pinecone|qdrant|core)\.?.*\.)(Chroma|FAISS|Pinecone\w*|"
-                         r"Qdrant\w*|Weaviate\w*|InMemoryVectorStore|PGVector|Milvus)\b|^chromadb\.\w*Client$|"
+    ("store", re.compile(r"^langchain\w*\..*\b(Chroma|FAISS|Pinecone\w*|Qdrant\w*|Weaviate\w*|InMemoryVectorStore|"
+                         r"PGVector|Milvus)(\.(from_\w+|load_local))?$|^chromadb\.\w*Client$|"
                          r"^faiss\.(Index\w*|read_index)|VectorStoreIndex")),
     ("prompt", re.compile(r"PromptTemplate(\.from_\w+)?$|hub\.pull$")),
-    ("model", re.compile(r"(chat\.completions\.create|completions\.create|responses\.create|messages\.(create|stream)|"
-                         r"generate_content|litellm\.a?completion|ollama\.(chat|generate))$|"
-                         r"\.(Chat[A-Z]\w+|init_chat_model|HuggingFacePipeline|OllamaLLM|OpenAI)\(\)\."
-                         r"(a?invoke|a?stream|a?batch|bind_tools\(\)\.a?invoke|with_structured_output\(\)\.a?invoke)$")),
+    ("model", re.compile(r"\.(Chat(OpenAI|Anthropic|Groq|Ollama|GoogleGenerativeAI|Mistral\w*|Cohere|HuggingFace)|"
+                         r"init_chat_model|OllamaLLM)$|" + CALLS_MODEL)),
 ]
 
 SERVICES = {
@@ -42,12 +48,16 @@ SERVICES = {
 def stage_of(ref: str) -> str | None:
     """The RAG stage of an outside call, for example langchain_openai.OpenAIEmbeddings -> embed."""
     text = ref.replace("()", "") if ref.endswith("()") else ref
-    if ref.startswith(("re.", "str.", "?")):
-        return None
+    if ref.startswith(("re.", "str.", "?", "torch", "tensorflow", "keras", "jax", "flax", "jinja2")):
+        return None  # torch.nn.Embedding and DataLoader are not RAG stages
     for stage, pattern in _RULES:
         if pattern.search(text):
             return stage
     return None
+
+
+def calls_model(ref: str) -> bool:
+    return re.search(CALLS_MODEL, ref.removesuffix("()")) is not None
 
 
 def service_of(package: str) -> str | None:

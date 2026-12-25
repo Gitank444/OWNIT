@@ -104,7 +104,10 @@ class Graph:
     def entry_points(self) -> list[Node]:
         """Things that start work: endpoints, scripts, commands, graphs nobody else runs."""
         found = [n for n in self.of_kind("endpoint", "entry") if n.attrs.get("entry_type") != "startup"]
-        found += [g for g in self.of_kind("graph") if not any(e.kind == "calls" for e in self.into.get(g.id, []))]
+        for graph in self.of_kind("graph"):
+            users = [self.nodes[e.src] for e in self.into.get(graph.id, []) if e.kind == "calls"]
+            if all(user.attrs.get("test") for user in users):
+                found.append(graph)
         return found
 
     def to_dict(self) -> dict[str, Any]:

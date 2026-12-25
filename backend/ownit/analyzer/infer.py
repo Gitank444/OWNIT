@@ -62,6 +62,7 @@ PREBUILT_AGENTS = {
     "langgraph.prebuilt.create_react_agent", "langgraph.prebuilt.chat_agent_executor.create_react_agent",
     "langchain.agents.create_agent",
 }
+FRAMEWORK_OBJECTS = {"router", "lgbuilder", "compiled"}
 DEPENDS = {"fastapi.Depends", "fastapi.params.Depends", "fastapi.Security", "fastapi.param_functions.Depends"}
 # Decorators that hand back something that still calls the function and lets its errors through.
 CLEAR_DECORATORS = {
@@ -222,7 +223,7 @@ class Resolver:
         if isinstance(node, ast.Call):
             for value in self.eval(node.func, scope):
                 if value.kind == "func" and self.functions[value.ref].is_generator:
-                    found += self._results(self.functions[value.ref], yields=True)
+                    found += self.results(self.functions[value.ref], yields=True)
         if found:
             return unique(found)
         for value in self.eval(node, scope):
@@ -231,7 +232,7 @@ class Resolver:
             elif value.kind == "instance":
                 for method in self.member(value, "__enter__") + self.member(value, "__aenter__"):
                     if method.kind == "func":
-                        found += self._results(self.functions[method.ref])
+                        found += self.results(self.functions[method.ref])
         return unique(found)
 
     def _param(self, binding: Binding, scope: Scope) -> list[Value]:
@@ -245,6 +246,9 @@ class Resolver:
                 if "classmethod" in decorators or func.name in {"__new__", "__init_subclass__"}:
                     return [Value("class", func.cls.id, exact=False)]
                 return [Value("instance", func.cls.id, exact=False)]
+        passed = [v for v in self.param_args[f"{func.id}|{binding.symbol}"].values() if v.kind in FRAMEWORK_OBJECTS]
+        if len(passed) == 1:  # def add_routes(app): ... called with the one app we know
+            return [passed[0]]
         if binding.annotation is not None:
             values = self.annotation(binding.annotation, scope)
             if values:
@@ -252,42 +256,45 @@ class Resolver:
         injected = self.dependency_of(binding, scope)
         if injected is not None:
             found: list[Value] = []
-            for value in self.eval(injected, scope):
+            for value in self.eval(*injected):
                 if value.kind == "func":
                     dependency = self.functions[value.ref]
-                    found += self._results(dependency, yields=dependency.is_generator)
+                    found += self.results(dependency, yields=dependency.is_generator)
                 elif value.kind == "class":
                     found.append(Value("instance", value.ref))
             return unique(found)
         return [Value("param", f"{func.id}|{binding.symbol}")]
 
-    def dependency_of(self, binding: Binding, scope: Scope) -> ast.expr | None:
-        """The function inside Depends(...), from the default or from Annotated[...]."""
-        places: list[ast.AST | None] = [binding.node]
-        note = binding.annotation
+    def dependency_of(self, binding: Binding, scope: Scope) -> tuple[ast.expr, Scope] | None:
+        """The function inside Depends(...), from the default or from Annotated[...], and where to look it up."""
+        places: list[tuple[ast.AST | None, Scope]] = [(binding.node, scope)]
+        note, home = binding.annotation, scope
         if isinstance(note, ast.Name | ast.Attribute):  # DbDep = Annotated[Session, Depends(get_db)]
-            note = self.alias_target(note, scope)
-        if isinstance(note, ast.Subscript) and isinstance(note.slice, ast.Tuple):
-            places += note.slice.elts[1:]
-        for place in places:
-            if isinstance(place, ast.Call) and self.is_depends(place, scope):
+            note, home = self.alias_target(note, scope)
+        annotated = note.slice.elts if isinstance(note, ast.Subscript) and isinstance(note.slice, ast.Tuple) else []
+        places += [(item, home) for item in annotated[1:]]
+        for place, where in places:
+            if isinstance(place, ast.Call) and self.is_depends(place, where):
                 if place.args:
-                    return place.args[0]
+                    return place.args[0], where
                 for keyword in place.keywords:
                     if keyword.arg == "dependency":
-                        return keyword.value
-                if isinstance(note, ast.Subscript) and isinstance(note.slice, ast.Tuple):
-                    return note.slice.elts[0]
-                return note  # Depends() with a class annotation
+                        return keyword.value, where
+                kind = annotated[0] if annotated else note  # Depends() uses the annotated class itself
+                return (kind, home) if kind is not None else None
         return None
 
     def is_depends(self, call: ast.Call, scope: Scope) -> bool:
         return any(v.kind == "ext" and v.ref in DEPENDS for v in self.eval(call.func, scope))
 
-    def alias_target(self, expr: ast.expr, scope: Scope) -> ast.expr | None:
-        """Follow `Name = <expr>` to the expression, through one import if needed."""
-        if not isinstance(expr, ast.Name):
-            return expr
+    def alias_target(self, expr: ast.expr, scope: Scope, depth: int = 0) -> tuple[ast.expr, Scope]:
+        """Follow `Name = <expr>` to the expression and the scope it was written in, through imports."""
+        if isinstance(expr, ast.Attribute):  # deps.DbDep
+            for base in self.eval(expr.value, scope):
+                if base.kind == "module" and base.ref in self.builders and depth < 8:
+                    return self.alias_target(ast.Name(expr.attr), self.builders[base.ref].module, depth + 1)
+        if not isinstance(expr, ast.Name) or depth >= 8:
+            return expr, scope
         current: Scope | None = scope
         while current:
             bindings = current.bindings.get(expr.id, [])
@@ -296,12 +303,12 @@ class Resolver:
                 if binding.kind == "from":
                     path = self.module_of(current.file, binding)
                     if path in self.builders:
-                        return self.alias_target(ast.Name(binding.symbol), self.builders[path].module)
+                        return self.alias_target(ast.Name(binding.symbol), self.builders[path].module, depth + 1)
                 if binding.kind == "assign" and isinstance(binding.node, ast.expr):
-                    return binding.node
-                return expr
+                    return binding.node, current
+                return expr, scope
             current = current.parent
-        return expr
+        return expr, scope
 
     # --- modules ---------------------------------------------------------------------------
 
@@ -393,9 +400,9 @@ class Resolver:
             elif value.kind == "ext" and not value.ref.startswith(("typing.", "typing_extensions.", "collections.abc")):
                 found.append(Value("extinst", value.ref + "()", value.certain))
         if not found:
-            target = self.alias_target(node, scope)
-            if target is not None and target is not node:
-                return self.annotation(target, scope)
+            target, home = self.alias_target(node, scope)
+            if isinstance(target, ast.Subscript | ast.BinOp) and target is not node:
+                return self.annotation(target, home)
         return unique(found)
 
     def bases(self, cls: ClassInfo) -> list[Value]:
@@ -525,9 +532,14 @@ class Resolver:
                 return [Value("builtin", type(node.value).__name__.replace("NoneType", "None"))]
             case ast.JoinedStr():
                 return [Value("builtin", "str")]
-            case ast.Dict() | ast.List() | ast.Tuple() | ast.Set():
+            case (ast.Dict() | ast.List() | ast.Tuple() | ast.Set() | ast.ListComp() | ast.SetComp()
+                  | ast.GeneratorExp() | ast.DictComp()):
                 key = f"{scope.file}:{node.lineno}:{node.col_offset}"
-                items = node.values if isinstance(node, ast.Dict) else node.elts
+                items: list[ast.expr]
+                if isinstance(node, ast.Dict | ast.List | ast.Tuple | ast.Set):
+                    items = node.values if isinstance(node, ast.Dict) else node.elts
+                else:
+                    items = [node.value if isinstance(node, ast.DictComp) else node.elt]
                 known = {(v.kind, v.ref) for v in self.containers[key]}
                 for item in items:
                     for value in self.eval(item, scope):
@@ -536,10 +548,6 @@ class Resolver:
                             known.add(pair)
                             self.containers[key].append(value)
                 return [Value("container", key)]
-            case ast.ListComp() | ast.SetComp() | ast.GeneratorExp():
-                return [Value("builtin", "list")]
-            case ast.DictComp():
-                return [Value("builtin", "dict")]
             case ast.Subscript():
                 found: list[Value] = []
                 for base in self.eval(node.value, scope):
@@ -572,7 +580,7 @@ class Resolver:
                 for value in self.member(base, name):
                     if value.kind == "func" and base.kind != "class" and self.is_property(value.ref):
                         found += [replace(v, certain=v.certain and value.certain)
-                                  for v in self._results(self.functions[value.ref])]
+                                  for v in self.results(self.functions[value.ref])]
                     else:
                         found.append(replace(value, via="method") if value.kind in {"func", "class"} else value)
                 return found
@@ -604,7 +612,7 @@ class Resolver:
             names |= {v.ref for v in values} or {"?" + ast.unparse(target)}
         return names
 
-    def _results(self, func: FuncInfo, yields: bool = False) -> list[Value]:
+    def results(self, func: FuncInfo, yields: bool = False) -> list[Value]:
         """What calling (or iterating) a repo function gives."""
         if not yields and func.node.returns is not None:
             promised = self.annotation(func.node.returns, func.outer)
@@ -638,11 +646,11 @@ class Resolver:
                 case "func":
                     func = self.functions[target.ref]
                     clear = not self.opaque_decorators(func)
-                    found += [replace(v, certain=v.certain and sure and clear) for v in self._results(func)]
+                    found += [replace(v, certain=v.certain and sure and clear) for v in self.results(func)]
                 case "instance":
                     for method in self.member(target, "__call__"):
                         if method.kind == "func":
-                            found += self._results(self.functions[method.ref])
+                            found += self.results(self.functions[method.ref])
                 case "ext" if target.ref in ROUTER_CLASSES:
                     found.append(Value("router", self.object_key(node, scope, "app"), sure))
                 case "ext" if target.ref in STATE_GRAPHS:
@@ -662,7 +670,7 @@ class Resolver:
                         if value.kind == "class":
                             found.append(Value("instance", value.ref, certain=False))
                         elif value.kind == "func":
-                            found += [replace(v, certain=False) for v in self._results(self.functions[value.ref])]
+                            found += [replace(v, certain=False) for v in self.results(self.functions[value.ref])]
         if not found and isinstance(node.func, ast.Attribute):
             found += self._object_method(node, node.func, scope)
         return found

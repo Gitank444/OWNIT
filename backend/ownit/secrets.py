@@ -30,7 +30,7 @@ _TOKENS: list[tuple[str, re.Pattern[str]]] = [
 #   "password": "..."      getenv("API_KEY", "...")      environ["TOKEN"] = "..."
 _NAMED = re.compile(
     r"""(?i)[\w.-]*(?:api_?key|secret(?:_?key)?|token|passw(?:or)?d|pwd|access_?key|private_?key|credentials?)
-        ["']?\]?\s*(?::\s*[\w\[\]. |]+?)?\s*(?:=|:|,)\s*[rbu]?(?P<q>["'])(?P<value>[^"'\s{}]{8,})(?P=q)""",
+        (?:["']?\]?\s*(?::\s*[\w\[\]. |]+?)?\s*(?:=|:)|["']\s*,)\s*[rbu]?(?P<q>["'])(?P<value>[^"'\s{}]{8,})(?P=q)""",
     re.VERBOSE,
 )
 _URL_PASSWORD = re.compile(r"\b[a-z][a-z0-9+]*://[^\s:/@\"']+:(?P<value>[^\s@/\"'{}]{3,})@", re.IGNORECASE)

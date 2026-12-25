@@ -7,3 +7,7 @@ Each entry: what, why, and the alternative that was not taken.
 3. **Readable ids for nodes** (`app/db.py::connect`, `GET /ask`). They make truth files, bugs and citations easy to read. *Alternative:* numeric ids.
 4. **TypeScript 6, not 7.** `typescript-eslint` does not support 7 yet, and lint is part of the definition of done.
 5. **An extra edge kind, `references`,** for a function that is used as a value (stored or passed) without being called there. Deleting the function breaks that line for certain, but whether it is ever called is only "possible". *Alternative:* treating it as a call, which gives false "will break" results.
+6. **A fourth, held-out fixture** (`fixtures/holdout`), committed before the engine saw it. The brief asks for three; numbers from fixtures the engine was tuned on say little. It found real bugs.
+7. **The mutation check runs many changes per process** (36), because starting Python with langgraph is the slow part. Compared with one process per change: 377 of 377 observations identical. `--isolated` keeps the slow mode available.
+8. **"May break" has two causes that are kept apart**: a branch or loop we can see (a fact), and doubt about a link. Questions accept the first ("can fail") and are never asked when there is any of the second.
+9. **`except A, B:` (Python 3.14) is rewritten in memory** so that our 3.12 parser can read newer repos. *Alternative:* reporting those files as broken, which lost whole apps.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import re
 import warnings
 from collections.abc import Callable
 from dataclasses import asdict
@@ -16,7 +17,7 @@ from ownit.analyzer.langgraph_facts import LangGraphReader
 from ownit.analyzer.model import Edge, Graph, Node
 from ownit.analyzer.modules import STDLIB, ModuleIndex
 from ownit.analyzer.scopes import Binding, FuncInfo, Scope, ScopeBuilder, params
-from ownit.analyzer.stages import own_stage, service_of, stage_of
+from ownit.analyzer.stages import calls_model, own_stage, service_of, stage_of
 from ownit.analyzer.walk import SERVICE_STDLIB, Walker, is_test, package_of
 from ownit.ingest import Snapshot
 
@@ -43,13 +44,15 @@ def analyze(snapshot: Snapshot, progress: Progress = _quiet) -> Graph:
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")  # odd escapes in their strings are not our news
-                tree = ast.parse(source.text)
+                tree = _parse(source.text)
             builder = ScopeBuilder(source.path)
             builder.visit(tree)
         except (SyntaxError, ValueError, RecursionError) as error:
             line = getattr(error, "lineno", None) or 1
             message = getattr(error, "msg", None) or "this file is too complex to read"
-            graph.errors.append({"file": source.path, "line": line, "message": str(message)})
+            words = sorted(set(re.findall(r"[A-Za-z_]\w{2,}", source.text)))[:5000]  # who might be used in there
+            graph.errors.append({"file": source.path, "line": line, "message": str(message), "words": words,
+                                 "test": is_test(source.path)})
             graph.nodes[source.path].attrs["error"] = str(message)
             continue
         trees[source.path] = tree
@@ -91,6 +94,23 @@ def analyze(snapshot: Snapshot, progress: Progress = _quiet) -> Graph:
     _stages(graph, resolver, walker)
     _entries(graph, resolver)
     return graph
+
+
+def _parse(text: str) -> ast.Module:
+    """Parse a file. Python 3.14 allows `except A, B:`, which our 3.12 parser rejects, so add the brackets."""
+    for _ in range(50):
+        try:
+            return ast.parse(text)
+        except SyntaxError as error:
+            if "multiple exception types must be parenthesized" not in error.msg or not error.lineno:
+                raise
+            lines = text.split("\n")
+            line = lines[error.lineno - 1]
+            lines[error.lineno - 1] = re.sub(r"\bexcept(\*?)\s+([^:()]+?)\s*:", r"except\1 (\2):", line, count=1)
+            if lines[error.lineno - 1] == line:
+                raise
+            text = "\n".join(lines)
+    return ast.parse(text)
 
 
 def _name_objects(resolver: Resolver, tree: ast.Module) -> None:
@@ -254,7 +274,7 @@ def _stages(graph: Graph, resolver: Resolver, walker: Walker) -> None:
         if stage and package_of(ref) not in STDLIB:
             end = node.func.end_lineno if isinstance(node.func, ast.Attribute) else node.lineno
             add(stage, ctx.owner, ctx.scope.file, end or node.lineno, ref, "certain")
-            if stage == "model":
+            if calls_model(ref):
                 graph.facts.append({"kind": "model_call", "owner": ctx.owner, "file": ctx.scope.file,
                                     "line": end or node.lineno, "text": ref, "guarded": ctx.guarded})
     for cls in resolver.classes.values():
@@ -293,7 +313,8 @@ def _entries(graph: Graph, resolver: Resolver) -> None:
     }:
         file = owner.removeprefix("main:")
         line = min((e.line for e in graph.edges if e.src == owner and e.line), default=1)
-        graph.nodes[owner] = Node(owner, "entry", f"python {file}", file, line, line,
+        run = "streamlit run" if any(e.src == file and e.dst == "pkg:streamlit" for e in graph.edges) else "python"
+        graph.nodes[owner] = Node(owner, "entry", f"{run} {file}", file, line, line,
                                   'if __name__ == "__main__"', attrs={"entry_type": "script", "test": is_test(file)})
     for func in resolver.functions.values():
         line = _command_line(resolver, func)

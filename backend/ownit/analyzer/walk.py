@@ -6,15 +6,17 @@ import ast
 from dataclasses import dataclass, replace
 from typing import Any, Protocol
 
-from ownit.analyzer.infer import CLEAR_DECORATORS, Resolver, Value
+from ownit.analyzer.infer import FRAMEWORK_OBJECTS, Resolver, Value
 from ownit.analyzer.model import Edge, Graph, Unresolved
-from ownit.analyzer.scopes import Binding, ClassInfo, FuncInfo, FunctionNode, Scope, params, shallow
+from ownit.analyzer.scopes import Binding, ClassInfo, FuncInfo, FunctionNode, Scope, params
 
 # Calls that run a coroutine or read a generator to the end.
 CONSUMERS = {"list", "sum", "tuple", "set", "sorted", "dict", "max", "min", "any", "all", "frozenset", "next"}
+CALLING_BUILTINS = {"sorted", "map", "filter", "max", "min"}  # these call a function they are given
 RUNNERS = {"asyncio.run", "anyio.run", "asyncio.wait_for"}
 SERVICE_STDLIB = {"sqlite3", "urllib", "http", "smtplib", "socket", "subprocess", "ftplib", "imaplib"}
 MAX_NAME_MATCHES = 6
+GRAPH_RUN_CALLS = {"invoke", "ainvoke", "stream", "astream", "astream_events", "batch", "abatch"}
 BUILTIN_METHODS = {name for kind in (str, bytes, list, dict, set, tuple, int, float) for name in dir(kind)}
 
 HOW = {
@@ -59,11 +61,16 @@ def package_of(ref: str) -> str:
     return ".".join(parts[:2]) if parts[0] == "google" and len(parts) > 1 else parts[0]
 
 
-def _leaves(statement: ast.stmt) -> bool:
+def _leaves(node: ast.AST) -> bool:
     """True if some path through this statement returns early (so what follows may not run)."""
-    if isinstance(statement, ast.Return | ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
-        return False
-    return any(isinstance(item, ast.Return | ast.Continue | ast.Break) for item in shallow(statement))
+    known = getattr(node, "_ownit_leaves", None)
+    if known is None:
+        known = False
+        if not isinstance(node, ast.Return | ast.expr | ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            known = any(isinstance(child, ast.Return | ast.Continue | ast.Break) or _leaves(child)
+                        for child in ast.iter_child_nodes(node))
+        node._ownit_leaves = known  # type: ignore[attr-defined]  # asked again at every nesting level
+    return bool(known)
 
 
 class Walker:
@@ -79,6 +86,8 @@ class Walker:
         for func in resolver.functions.values():
             if func.cls:
                 self.methods.setdefault(func.name, []).append(func)
+        self.properties = {name: matching for name, funcs in self.methods.items()
+                           if (matching := [f for f in funcs if resolver.is_property(f.id)])}
         self.project_names = {func.name for func in resolver.functions.values()}
         self.config_ids: set[str] = set()
         self.future = False
@@ -294,13 +303,19 @@ class Walker:
         """FastAPI Depends(...) in the signature."""
         for arg, default in params(info.node):
             binding = Binding("param", arg.lineno, default, annotation=arg.annotation, symbol=arg.arg)
-            target = self.r.dependency_of(binding, info.outer)
-            if target is not None:
-                self.depends_edge(info.id, target, info.outer)
+            found = self.r.dependency_of(binding, info.outer)
+            if found:
+                self.depends_edge(info.id, *found)
 
     def depends_edge(self, owner: str, target: ast.expr, scope: Scope) -> None:
         ctx = Ctx(owner, scope)
-        values = self.r.eval(target, scope)
+        self.file, previous = scope.file, self.file  # the Depends(...) may be written in another file
+        try:
+            self._depends_edges(ctx, target, self.r.eval(target, scope))
+        finally:
+            self.file = previous
+
+    def _depends_edges(self, ctx: Ctx, target: ast.expr, values: list[Value]) -> None:
         known = False
         for value in values:
             if value.kind == "func":
@@ -320,7 +335,8 @@ class Walker:
             elif value.kind in {"ext", "extinst"}:
                 known = True
         if not known:
-            self.unknown(ctx, target, ast.unparse(target), "a dependency we could not find")
+            text = ast.unparse(target)
+            self.unknown(ctx, target, text, "a dependency we could not find", text.split("(")[0].split(".")[-1])
 
     # --- imports ---------------------------------------------------------------------------
 
@@ -455,6 +471,10 @@ class Walker:
                         if method.kind == "func" and self.r.is_property(method.ref):
                             self.edge(ctx, method.ref, "calls", node, "property", method.certain, via="method")
                             return
+            if node.attr in self.properties and all(b.kind == "param" for b in self.r.eval(node.value, ctx.scope)):
+                for func in self.properties[node.attr]:
+                    if self.visible(func.scope.file):
+                        self.edge(ctx, func.id, "calls", node, "only the property name matches", False, via="name")
         for value in self.r.eval(node, ctx.scope):
             if value.kind in {"func", "class"}:
                 self.edge(ctx, value.ref, "references", node, HOW.get(value.via, "name"), value.certain, via=value.via)
@@ -489,6 +509,28 @@ class Walker:
         for keyword in node.keywords:
             self.expr(keyword.value, inner)
         self.emit(node, ctx, values)
+        if not any(linked) and values and all(
+            v.kind in {"ext", "extinst"} or v.ref in CALLING_BUILTINS for v in values
+        ):
+            self.callbacks(node, ctx)
+
+    def callbacks(self, node: ast.Call, ctx: Ctx) -> None:
+        """sorted(items, key=f) or background.add_task(f): code we cannot see may call f."""
+        for arg in [*node.args, *(k.value for k in node.keywords)]:
+            if isinstance(arg, ast.Name | ast.Attribute):
+                for value in self.r.eval(arg, ctx.scope):
+                    if value.kind == "func":
+                        how = f"passed to {ast.unparse(node.func)[:40]}, which may call it"
+                        self.edge(ctx, value.ref, "calls", arg, how, False, via="callback")
+
+    def wrappers(self, func: FuncInfo) -> list[Value]:
+        """Project functions that replace `func` because of its decorators."""
+        found: list[Value] = []
+        for decorator in func.node.decorator_list:
+            for value in self.r.eval(decorator, func.outer):
+                if value.kind == "func":
+                    found += [v for v in self.r.results(self.r.functions[value.ref]) if v.kind == "func"]
+        return found
 
     def emit(self, node: ast.Call, ctx: Ctx, values: list[Value]) -> None:
         expanded: list[Value] = []
@@ -559,6 +601,11 @@ class Walker:
                     if adds and base.kind == "container":
                         self.store(base.ref, node.args[-1], ctx)
                 return
+            for base in bases:
+                if base.kind == "compiled" and func.attr in GRAPH_RUN_CALLS:
+                    lazy = (func.attr.startswith("a") or func.attr == "stream") and id(node) not in self.consumed
+                    self.edge(ctx, f"graph:{base.ref}", "calls", func, f"runs the graph with .{func.attr}()",
+                              base.certain and len(bases) == 1, lazy=lazy)
             if bases and all(b.kind in {"router", "lgbuilder", "compiled"} for b in bases):
                 self.counts["external"] += 1
                 return
@@ -598,6 +645,9 @@ class Walker:
         self.edge(ctx, value.ref, "calls", node.func if isinstance(node.func, ast.Attribute) else node, how, certain,
                   via=value.via, lazy=lazy, star_args=self.has_star(node),
                   args=self.bound_arguments(value, node, ctx.scope))
+        for wrapper in self.wrappers(func):
+            if wrapper.ref != value.ref:
+                self.edge(ctx, wrapper.ref, "calls", node, "wrapper added by a decorator", False, via="wrapper")
 
     def instantiate(self, value: Value, node: ast.AST, ctx: Ctx, certain: bool, args: dict[str, Any]) -> None:
         certain = certain and value.exact
@@ -654,7 +704,7 @@ class Walker:
         known: dict[str, Any] = {}
         for name, arg in pairs:
             for item in self.r.eval(arg, scope):
-                if item.kind in {"func", "class", "instance", "param", "compiled"}:
+                if item.kind in {"func", "class", "instance", "param", "ext", "extinst"} | FRAMEWORK_OBJECTS:
                     key = f"{func.id}|{name}"
                     if item.kind != "param" or item.ref != key:
                         self.r.param_args[key][(item.kind, item.ref)] = item
@@ -675,4 +725,4 @@ def is_test(path: str) -> bool:
     )
 
 
-__all__ = ["CLEAR_DECORATORS", "Ctx", "Hook", "Walker", "is_test", "package_of"]
+__all__ = ["Ctx", "Hook", "Walker", "is_test", "package_of"]

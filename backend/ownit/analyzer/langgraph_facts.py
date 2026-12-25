@@ -8,13 +8,12 @@ from dataclasses import dataclass, field
 from ownit.analyzer.infer import PREBUILT_AGENTS, Resolver, Value
 from ownit.analyzer.model import Edge, Graph, Node
 from ownit.analyzer.scopes import FuncInfo, Scope, shallow
-from ownit.analyzer.walk import Ctx, Walker
+from ownit.analyzer.walk import GRAPH_RUN_CALLS, Ctx, Walker
 
 BUILDER_CALLS = {
     "add_node", "add_edge", "add_conditional_edges", "set_entry_point", "set_finish_point",
     "set_conditional_entry_point", "add_sequence", "compile",
 }
-RUN_CALLS = {"invoke", "ainvoke", "stream", "astream", "astream_events", "batch", "abatch"}
 START, END = "START", "END"
 
 
@@ -46,7 +45,6 @@ class LangGraphReader:
         self.graph = graph
         self.r = resolver
         self.found: dict[str, GraphFacts] = {}
-        self.runs: list[tuple[Ctx, str, ast.Call, bool, str]] = []
         self.linked_functions: set[str] = set()
         self.foreign_builder = False
 
@@ -70,15 +68,15 @@ class LangGraphReader:
         if not isinstance(node.func, ast.Attribute):
             return False
         name = node.func.attr
-        if name not in BUILDER_CALLS | RUN_CALLS:
+        if name not in BUILDER_CALLS | GRAPH_RUN_CALLS:
             return False
         handled = False
         for base in self.r.eval(node.func.value, ctx.scope):
             if base.kind == "lgbuilder" and name in BUILDER_CALLS:
                 self._build(self._facts(base.ref), name, node, ctx)
                 handled = True
-            elif base.kind == "compiled" and name in RUN_CALLS:
-                self.runs.append((ctx, base.ref, node, base.certain, name))
+            elif base.kind == "compiled" and name in GRAPH_RUN_CALLS:
+                self._facts(base.ref)  # the walker adds the edge, so it keeps its place in the code order
                 handled = True
             elif base.kind == "extinst" and "StateGraph" in base.ref and name in BUILDER_CALLS:
                 self.foreign_builder = True  # a graph passed as a parameter: we cannot tell which one
@@ -278,12 +276,6 @@ class LangGraphReader:
             if self.foreign_builder:
                 facts.unknown.append("a graph is changed inside a helper function")
             self._emit(key, facts)
-        for ctx, key, node, certain, name in self.runs:
-            if key not in self.found:
-                continue
-            lazy = (name.startswith("a") or name == "stream") and id(node) not in walker.consumed
-            walker.file = ctx.scope.file
-            walker.edge(ctx, f"graph:{key}", "calls", node.func, f"runs the graph with .{name}()", certain, lazy=lazy)
 
     def _emit(self, key: str, facts: GraphFacts) -> None:
         ident = f"graph:{key}"

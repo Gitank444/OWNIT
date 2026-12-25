@@ -167,7 +167,8 @@ def test_secrets_are_masked_in_place(code: str) -> None:
 @pytest.mark.parametrize(
     "code",
     ['api_key = "your-api-key-here"', 'KEY_NAME = "OPENAI_API_KEY"', 'token_url="/auth/token"', "token = get_token()",
-     'api_key = os.getenv("OPENAI_API_KEY")', 'password: str = Field(min_length=8)'],
+     'api_key = os.getenv("OPENAI_API_KEY")', 'password: str = Field(min_length=8)',
+     '{"K": self.api_key, "Content-Type": "application/json"}', "f(token, 'something')"],
 )
 def test_normal_code_is_not_masked(code: str) -> None:
     assert mask_secrets(code) == (code, [])

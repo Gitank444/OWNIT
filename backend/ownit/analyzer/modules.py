@@ -56,6 +56,8 @@ class ModuleIndex:
         hits: dict[str, str] = {}
         for root in self._roots(file):
             path = self.at(_join(root, rest))
+            if path and path.endswith("/") and f"{root}/__init__.py" in self.files:
+                continue  # a plain folder inside a package never hides an installed package
             if path and path not in hits:
                 hits[path] = root
         if not hits:
