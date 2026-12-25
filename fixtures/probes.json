@@ -1,0 +1,40 @@
+{
+  "crud_app": {"app": "app.main:app", "requests": [
+    ["GET /health", "/health", {}],
+    ["GET /api/items", "/api/items", {"headers": {"authorization": "token-asha"}}],
+    ["GET /api/items/{item_id}", "/api/items/2", {}],
+    ["POST /api/items", "/api/items", {"headers": {"authorization": "token-asha"}, "json": {"title": "Cup", "price": 20}}],
+    ["DELETE /api/items/{item_id}", "/api/items/1", {"headers": {"authorization": "token-asha"}}],
+    ["POST /api/users", "/api/users", {"json": {"name": "Ravi"}}],
+    ["GET /stats", "/stats", {}],
+    ["GET /stats", "/stats?detailed=true", {}]
+  ]},
+  "demo_rag": {"app": "app.main:app", "requests": [
+    ["GET /health", "/health", {}],
+    ["GET /search", "/search?q=library+books", {}],
+    ["GET /documents", "/documents", {}],
+    ["POST /ask", "/ask", {"json": {"question": "When does the hostel gate close?"}}],
+    ["POST /ask", "/ask", {"json": {"question": "penalty dorm curfew"}}],
+    ["POST /ask", "/ask", {"json": {"question": "quantum xylophone zebra"}}],
+    ["POST /feedback", "/feedback", {"json": {"question": "When?", "helpful": true}}],
+    ["POST /documents", "/documents", {"json": {"title": "bus.md", "text": "The bus leaves at 8 am."}}]
+  ]},
+  "tricky": {"app": "api:app", "requests": [
+    ["GET /price/{name}", "/price/pen", {}],
+    ["GET /product/{kind}", "/product/sale", {}],
+    ["GET /product/{kind}", "/product/file", {}],
+    ["GET /link", "/link", {}],
+    ["GET /dispatch/{name}", "/dispatch/upper", {}],
+    ["GET /dispatch/{name}", "/dispatch/lower", {}],
+    ["GET /export/{kind}", "/export/csv", {}],
+    ["GET /export/{kind}", "/export/text", {}],
+    ["GET /lazy", "/lazy", {}],
+    ["GET /fetch", "/fetch", {}],
+    ["GET /compute", "/compute", {}],
+    ["GET /divide", "/divide", {}],
+    ["GET /strict", "/strict", {}],
+    ["GET /shadow", "/shadow", {}],
+    ["GET /order/{customer_id}", "/order/7", {}],
+    ["GET /customer/{customer_id}", "/customer/7", {}]
+  ]}
+}
