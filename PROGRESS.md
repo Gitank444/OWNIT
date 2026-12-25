@@ -11,10 +11,15 @@ Read this first when resuming. The full brief is the user's request (OwnIt v1); 
 - [x] 7 Flow player, full map, visual design
 - [x] 8 Learn packs, cards, report
 - [x] 9 Mentor and interview. Tested with a fake provider and a fake SDK client only; no billed call was ever made
-- [ ] 10 Hardening, docs, fresh-clone check, final review
+- [x] 10 Hardening, docs, fresh-clone check, final review
 
 ## Next step
-Milestone 10: more e2e tests, 1024 and 390 px, accessibility, performance, OwnIt on its own backend, documents, fresh clone.
+v1 is complete. See MORNING.md for what is weak, and README.md for ideas after v1.
+
+## Last full check (26 December 2026)
+291 fast backend tests, 3 slow tests, 13 frontend tests, 10 browser tests, types and lint. The slow tests ran before the
+last changes, which did not touch the engine. A fresh clone in a folder with a space was installed with `start.cmd` and
+served the demo. `dev.cmd` was tried on port 8392.
 
 ## Commands
 - fast tests: `cd backend; ..\.venv\Scripts\python -m pytest` ; slow: add `-m slow` (about a minute)

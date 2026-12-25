@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 
-STAGES = ["load", "split", "embed", "store", "retrieve", "prompt", "model"]
 
 # A call that sends a request to a language model.
 CALLS_MODEL = (
