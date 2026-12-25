@@ -14,3 +14,11 @@ Each entry: what, why, and the alternative that was not taken.
 10. **Core functions are only those that can be proven** (at least two kinds of question exist). Otherwise 100% would be impossible and the score would be unfair. *Alternative:* list all important functions and leave some stuck at "Practised".
 11. **Crash questions are not asked about the endpoint's own function**, because the answer is in the question.
 12. **"Delete" questions have an option "None. The error only comes later"**, because knowing when an error appears is half of understanding imports.
+13. **The map is a tiled "land sheet", not an automatic graph layout.** ELK made a whole-project graph tiny and unreadable. Files are plots, functions are parcels inside, and lines appear for the selected part. ELK is still used for the flow and break-it pictures. *Alternative:* one big node-link graph.
+14. **Work that blocks during startup is not reported** as a blocking call in async code: nobody is waiting yet. *Alternative:* reporting it as "worth checking", which would teach people to ignore the cards.
+15. **Self-assessed interview:** you answer first, and only then see the points and tick what you said. The rubric is not even sent to the browser before the answer. *Alternative:* showing points and answer box together.
+16. **An AI mark needs a quote that is really in the answer.** Code checks this. A mark without a real quote counts as "no". This also stops an answer (or a comment in the repo) that asks for full marks. *Alternative:* trusting the model's score.
+17. **Free AI feedback may only name code that already stands in the points or the answer**, because feedback sentences have no citations. Explanations and "better answers" are lists of claims, each with its own citations.
+18. **AI is on by itself only when `ANTHROPIC_API_KEY` is set.** With a sign-in made by `ant auth login`, set `OWNIT_LLM=claude`. *Alternative:* searching for sign-ins, which could start costs nobody expects.
+19. **If Claude declines a request, the API may answer with a fallback model** (`fallbacks="default"`, a beta feature). *Alternative:* showing the refusal at once.
+20. **The export contains no code, no project name and no file paths**, but function names can stand in questions and answers. The screen says so.

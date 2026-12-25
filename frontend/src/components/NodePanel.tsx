@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { post, projectUrl, query, useData, type LinkInfo, type NodeDetail } from "../lib/api";
 import { useProject } from "../lib/project";
 import { link } from "../lib/router";
+import { AskMentor } from "./ai";
 import { Code, FromCode, Loading, Problem, STATE_HELP, StateLabel } from "./ui";
 
 const KINDS: Record<string, string> = {
@@ -69,6 +70,7 @@ export function NodePanel({ id, choose, close }: { id: string; choose: (id: stri
       )}
       {data.kind === "endpoint" && <a className="btn btn-main btn-small" href={link(summary.id, "flow", { entry: data.id })}>Watch this request</a>}
       {data.code && data.code.lines.length > 0 && <Code block={data.code} className="max-h-80" />}
+      {(data.kind === "function" || data.kind === "class" || data.kind === "file") && <AskMentor node={data.id} name={data.name} />}
       {attrs.params && attrs.params.length > 0 && (
         <section><h3>Parameters</h3><ul className="mt-1 text-sm">{attrs.params.map((p) => <li key={p.name}><code>{p.name}</code> <span className="text-pencil">{p.required ? "required" : `default ${p.default ?? "set"}`}</span></li>)}</ul></section>
       )}

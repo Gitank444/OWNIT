@@ -1,0 +1,44 @@
+title = "LLM API basics"
+needs = ["http_rest"]
+short = "You send text, you get likely text back. Every call costs time and money and can fail."
+basic = """
+A language model API is an HTTP endpoint. You send messages and get a message back. The model keeps no memory between calls: if it should know something, you send it again.
+
+Text is counted in tokens, which are pieces of words. You pay for tokens in and tokens out, and there is a limit for one request.
+
+The answer can be wrong and still sound sure. So check it, or give the model the facts it needs. The call can also fail: too many requests, timeouts, a refusal. Your code needs a plan for that.
+"""
+example = """
+try:
+    reply = client.messages.create(model=MODEL, max_tokens=500, messages=[...])
+except RateLimitError:
+    return "Busy right now. Please try again in a minute."
+"""
+tradeoffs = [
+  "A bigger model answers better but costs more and takes longer. Test a small one first.",
+  "A hosted model needs no hardware, but your data leaves your machine and you depend on the provider.",
+]
+when_not = ["A rule or a normal function can do it. That is cheaper, faster and always the same."]
+deeper = """
+The system prompt holds your instructions. Text from users or documents is data, and it may contain instructions too. This is called prompt injection. Limit what the model may do, and check its output.
+
+Structured output asks the model for JSON that fits a schema. The shape is then right, but the content can still be wrong.
+"""
+[[interview]]
+question = "What happens in your app when the model call fails?"
+strong = ["Names the failures: rate limit, timeout, refusal", "Says what the user sees", "Retries with a limit and a pause"]
+weak = "“It has not failed so far.”"
+[[interview]]
+question = "How do you know the answers are good?"
+strong = ["A small set of test questions with expected answers", "Compares before and after a prompt change", "Looks at wrong answers, not only at the average"]
+weak = "“I tried it and it looked good.”"
+[[interview]]
+question = "How do you keep the API key safe?"
+strong = ["In the environment, not in the code", "Never sent to the browser", "Replaced at once if it was ever committed"]
+weak = "“The repo is private.”"
+[[sources]]
+title = "Claude docs: Messages API"
+url = "https://platform.claude.com/docs/en/api/messages"
+[[sources]]
+title = "Claude docs: Errors"
+url = "https://platform.claude.com/docs/en/api/errors"

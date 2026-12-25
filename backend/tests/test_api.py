@@ -192,3 +192,17 @@ def test_unknown_things_give_clear_errors(client: TestClient, demo: str) -> None
 def test_delete_project(client: TestClient, demo: str) -> None:
     assert client.delete(demo).status_code == 200
     assert client.get(demo).status_code == 404 and client.get("/api/projects").json() == []
+
+
+def test_learn_and_report(client: TestClient, demo: str) -> None:
+    concepts = client.get(f"{demo}/learn").json()
+    assert "langgraph" in [c["id"] for c in concepts]
+    for concept in concepts:
+        page = client.get(f"{demo}/learn/{concept['id']}").json()
+        assert page["interview"] and all(p["code"]["lines"] for p in page["places"])
+    assert client.get(f"{demo}/learn/sql").status_code == 404
+    report = client.get(f"{demo}/report").json()
+    assert report["ownership"]["score"] == 0 and len(report["questions"]) == 8 and report["readiness"] is None
+    text = client.get(f"{demo}/report.md").text
+    assert text.startswith("# Campus Q&A (demo): ownership report") and "retrieve" in text
+    assert client.get(demo).json()["ownership"]["score"] == 0  # reading proves nothing

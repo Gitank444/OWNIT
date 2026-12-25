@@ -1,0 +1,40 @@
+title = "HTTP and REST"
+needs = []
+short = "A request has a method and a path. A response has a status code and usually a body."
+basic = """
+A client sends a request: a method (`GET`, `POST`), a path (`/items/3`), headers and maybe a body. The server sends back a status code, headers and maybe a body.
+
+The method says what you want. `GET` reads and should change nothing. `POST` sends data to be processed, often to create something. `PUT` replaces, `PATCH` changes a part, `DELETE` removes.
+
+The status code says how it went. 2xx: fine. 4xx: the client did something wrong. 5xx: the server failed. In REST, paths name things (`/items/3`), and methods say what to do with them.
+"""
+example = """
+GET /items/3        -> 200 and the item, or 404 if it does not exist
+POST /items         -> 201 and the new item, or 422 if the data is wrong
+DELETE /items/3     -> 204 and no body
+"""
+tradeoffs = [
+  "REST is simple and every tool understands it, but a screen may need several requests.",
+  "A path like `POST /ask` is an action, not a thing. That is fine for a model call. Just be ready to say why.",
+]
+when_not = ["The server must push updates all the time: look at WebSockets or server-sent events."]
+deeper = """
+A method is idempotent when doing the same request twice has the same intended effect as once. `GET`, `PUT` and `DELETE` are. `POST` is not, so a repeated `POST` can create two items.
+
+That matters for retries: a client may safely repeat an idempotent request after a lost connection.
+"""
+[[interview]]
+question = "Why is one of your endpoints POST and not GET?"
+strong = ["GET should only read", "POST carries a body and may change something", "GET puts data in the URL, which ends up in logs and history"]
+weak = "“POST is more secure.” Without HTTPS both are readable. The meaning is different, not the safety."
+[[interview]]
+question = "Which status code do you return when something is missing, and when the input is wrong?"
+strong = ["404 when the thing does not exist", "422 or 400 when the input is wrong", "500 means our bug, not the client's"]
+weak = "“I return 200 with an error message.” Then clients cannot tell success from failure."
+[[interview]]
+question = "What does idempotent mean, and why does it matter?"
+strong = ["Same intended effect once or many times", "It makes retries safe", "POST is not idempotent by definition"]
+weak = "“It means the response is always the same.” It is about the effect on the server."
+[[sources]]
+title = "RFC 9110: HTTP Semantics"
+url = "https://www.rfc-editor.org/rfc/rfc9110.html"

@@ -156,7 +156,7 @@ class Library:
             return f"https://github.com/{ref.owner}/{ref.repo}" + (f"/tree/{ref.branch}" if ref.branch else "")
         return "demo" if kind == "demo" else source.strip().strip('"').rstrip("\\/")
 
-    def add(self, kind: str, source: str, progress: Any) -> Project:
+    def add(self, kind: str, source: str, progress: Any = lambda *_: None) -> Project:
         source = self.normal_source(kind, source)
         progress("Downloading from GitHub" if kind == "github" else "Opening the folder", 0, 0)
         snapshot = self._snapshot(kind, source)

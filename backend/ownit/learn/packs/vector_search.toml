@@ -1,0 +1,38 @@
+title = "Vector search"
+needs = ["embeddings"]
+short = "Find the stored vectors that are closest to the vector of the question."
+basic = """
+A vector store keeps vectors together with their text and some extra data, such as the file name. For a question it returns the `k` closest entries.
+
+The simple way compares the question with every vector. That is exact, and fast enough for thousands of entries. For millions, an index checks only a part of them. It is much faster but can miss a good match.
+
+`k` is a real decision. Too small, and the right passage is missing. Too big, and the model gets noise and costs more. The closest entry may still be far away, so many systems also use a minimum score.
+"""
+example = """
+hits = store.search(question, k=4)
+good = [h for h in hits if h.score >= 0.3]   # maybe nothing fits. That is an answer too.
+"""
+tradeoffs = [
+  "A list in memory is simple and exact, but it is gone after a restart and limited by memory.",
+  "A vector database adds storage, filters and scale, and one more thing to run.",
+]
+when_not = ["A few hundred short texts: compare all of them in memory.", "People search with exact words: use full-text search."]
+deeper = """
+HNSW is a common index. It links near vectors and walks along the links toward the question. More links find more but need more memory.
+
+Measure retrieval alone: take questions where you know the right passage, and count how often it is in the top `k`.
+"""
+[[interview]]
+question = "Why did you choose this value for k?"
+strong = ["Knows the value that is really used", "Explains too small and too big", "Tested it on some questions, or says how to"]
+weak = "“It is the default.” Check that it is. A caller may pass another value."
+[[interview]]
+question = "Do you need a vector database here?"
+strong = ["Compares with a list in memory", "Names the number of entries", "Says what a database would add"]
+weak = "“RAG needs a vector database.” It needs search. That can be a list."
+[[sources]]
+title = "HNSW paper: Malkov and Yashunin"
+url = "https://arxiv.org/abs/1603.09320"
+[[sources]]
+title = "Chroma docs"
+url = "https://docs.trychroma.com/"

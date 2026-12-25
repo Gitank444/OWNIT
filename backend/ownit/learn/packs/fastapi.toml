@@ -1,0 +1,45 @@
+title = "FastAPI"
+needs = ["http_rest", "python_async"]
+short = "It turns Python functions into HTTP endpoints and checks the input from your type hints."
+basic = """
+You write a function and put a decorator like `@app.get("/items/{id}")` on it. FastAPI connects the path to the function.
+
+It reads the type hints of the parameters. From them it takes values out of the path, the query or the body, converts them, and rejects bad input with status 422 before your function runs.
+
+A router (`APIRouter`) groups endpoints in one file. `app.include_router(router)` adds them to the app, maybe with a prefix.
+
+An endpoint can be `def` or `async def`. FastAPI runs a `def` endpoint in a thread pool, so slow code there does not block the event loop. An `async def` endpoint runs on the event loop itself.
+"""
+example = """
+@router.get("/items/{item_id}")
+def read_item(item_id: int, full: bool = False):
+    return find(item_id, full)     # GET /items/3?full=true
+"""
+tradeoffs = [
+  "You get input checks and API docs for free, but the framework does things you do not see. You should know when it runs what.",
+  "Flask is smaller and older. Django brings an admin, an ORM and logins. FastAPI fits a JSON API with typed data.",
+]
+when_not = ["A classic website with many server-rendered pages and an admin area."]
+deeper = """
+The thread pool for `def` endpoints has a limited number of threads. If all of them wait for something slow, new requests wait too.
+
+`response_model` (or the return type) also filters the output: fields that are not in the model are not sent. This protects you from leaking, for example, a password hash.
+"""
+[[interview]]
+question = "When do you write `def` and when `async def` for an endpoint?"
+strong = ["`async def` if everything slow in it is awaited", "`def` if it calls blocking code: FastAPI uses a thread pool", "Blocking code in `async def` stops all requests"]
+weak = "“Always async, because FastAPI is async.” This is the most common way to make it slow."
+[[interview]]
+question = "What happens between the request and your function?"
+strong = ["Middleware runs", "The path is matched to a route", "Dependencies run and the input is checked", "Bad input gets 422 and your function never runs"]
+weak = "“FastAPI calls my function.” True, but the interviewer wants the steps before."
+[[interview]]
+question = "Why FastAPI and not Flask?"
+strong = ["Checks input from type hints", "Creates API docs by itself", "Async support from the start", "Says honestly what Flask would do as well"]
+weak = "“Because it is faster.” In most projects the database or the model takes the time, not the framework."
+[[sources]]
+title = "FastAPI docs: Concurrency and async / await"
+url = "https://fastapi.tiangolo.com/async/"
+[[sources]]
+title = "FastAPI docs: Response model"
+url = "https://fastapi.tiangolo.com/tutorial/response-model/"

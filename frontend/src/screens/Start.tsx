@@ -101,6 +101,7 @@ export function Start() {
               <ul className="mt-2 divide-y divide-line border-y border-line">
                 {saved.data.map((p) => <SavedRow key={p.id} project={p} changed={saved.reload} />)}
               </ul>
+              <p className="mt-3 text-sm"><a href="#/traces">AI calls on this computer</a></p>
             </section>
           )}
         </div>

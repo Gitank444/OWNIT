@@ -1,0 +1,45 @@
+title = "Dependency injection"
+needs = ["fastapi"]
+short = "The endpoint says what it needs. The framework creates it and hands it over."
+basic = """
+An endpoint often needs something first: a database connection, the current user, settings. It could create them itself. With dependency injection it only lists them as parameters, and FastAPI calls the functions that provide them.
+
+`Depends(get_db)` means: call `get_db`, and give me the result. A dependency can have its own dependencies. FastAPI runs the deepest one first.
+
+If a dependency raises an error, the endpoint does not run. That makes it a good place for login checks.
+"""
+example = """
+def get_db():
+    db = connect()
+    try:
+        yield db          # the endpoint runs here
+    finally:
+        db.close()        # always cleans up
+
+@app.get("/items")
+def items(db=Depends(get_db)): ...
+"""
+tradeoffs = [
+  "Endpoints get short and tests can swap a part. In return, the call is hidden: you do not see who calls `get_db`.",
+  "For a value that never changes, a normal import is simpler.",
+]
+when_not = ["A plain helper function with no setup, cleanup or replacement in tests: just call it."]
+deeper = """
+Inside one request, FastAPI calls the same dependency only once and reuses the result, unless you set `use_cache=False`.
+
+In tests, `app.dependency_overrides[get_db] = fake_db` replaces a dependency without touching the endpoint.
+"""
+[[interview]]
+question = "Why do you use Depends instead of calling the function yourself?"
+strong = ["Tests can replace it", "Setup and cleanup live in one place", "The same check is reused by many endpoints"]
+weak = "“Because the tutorial does it.” Name one thing that would be harder without it."
+[[interview]]
+question = "What happens if a dependency raises an error?"
+strong = ["The endpoint function never runs", "An HTTPException becomes that response", "All endpoints that use it are affected"]
+weak = "“The endpoint catches it.” It cannot. It has not started."
+[[sources]]
+title = "FastAPI docs: Dependencies"
+url = "https://fastapi.tiangolo.com/tutorial/dependencies/"
+[[sources]]
+title = "FastAPI docs: Dependencies with yield"
+url = "https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/"

@@ -1,0 +1,48 @@
+title = "Python async"
+needs = []
+short = "One thread can serve many requests, as long as nobody makes it wait."
+basic = """
+Most web work is waiting: for a database, a model, another server. With `async`, a function can say "I am waiting, let others work". It says that with `await`.
+
+One loop, the event loop, runs all async functions in one thread. It switches to another one only at an `await`. Between two awaits, nothing else in that thread runs.
+
+So `async` does not make your code faster. It lets the server do something else while it waits. If a function never awaits, or calls something slow without `await`, everybody waits with it.
+"""
+example = """
+async def load(client, url):
+    response = await client.get(url)   # others can run here
+    return response.json()
+
+async def bad(url):
+    return requests.get(url).json()    # blocks the whole event loop
+"""
+tradeoffs = [
+  "Async code handles many waiting requests with few threads, but every slow call in the path must be async too.",
+  "Plain functions are easier to write and test. For work that keeps the CPU busy, async gives you nothing.",
+]
+when_not = ["A script that does one thing after another.", "Work that keeps the CPU busy: use a process pool or a job queue."]
+deeper = """
+`asyncio.to_thread(function, ...)` runs a blocking function in another thread, so the event loop stays free.
+
+`asyncio.gather` starts several awaitables together. Total waiting time is then close to the slowest one, not the sum.
+
+Because only one thing runs between awaits, you need fewer locks than with threads. But state can still change while you are at an `await`.
+"""
+[[interview]]
+question = "What does `await` really do?"
+strong = ["It pauses this function until the result is ready", "It gives control back to the event loop, so other tasks run", "It does not start a new thread"]
+weak = "“It makes the code run in parallel.” It does not. One thread, one thing at a time."
+[[interview]]
+question = "What happens if you call a slow normal function inside an async function?"
+strong = ["The event loop is blocked for that time", "All other requests in this process wait", "Fix: an async library, or run it in a thread"]
+weak = "“Nothing special, the function is async.” The word async does not change the slow call inside."
+[[interview]]
+question = "Is async faster than normal code?"
+strong = ["Not for one request", "It helps when many requests spend their time waiting", "It does not help CPU work"]
+weak = "“Yes, async is faster.”"
+[[sources]]
+title = "Python docs: Developing with asyncio"
+url = "https://docs.python.org/3/library/asyncio-dev.html"
+[[sources]]
+title = "Python docs: Coroutines and tasks"
+url = "https://docs.python.org/3/library/asyncio-task.html"

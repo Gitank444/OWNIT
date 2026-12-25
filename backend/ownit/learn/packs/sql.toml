@@ -1,0 +1,45 @@
+title = "SQL basics"
+needs = []
+short = "Tables hold rows. You say which rows you want, and the database finds them."
+basic = """
+A table has columns and rows. `SELECT` reads, `INSERT` adds, `UPDATE` changes, `DELETE` removes. `WHERE` chooses the rows. `JOIN` puts rows of two tables together.
+
+A primary key names one row. A foreign key points to a row in another table.
+
+Never build SQL by gluing user text into it. Someone can write SQL in a form field and your database will run it. Send the values separately, as parameters. Changes become permanent with `commit`.
+"""
+example = """
+# Wrong: the text becomes part of the command
+db.execute(f"SELECT * FROM items WHERE owner = '{name}'")
+
+# Right: the value travels separately
+db.execute("SELECT * FROM items WHERE owner = ?", (name,))
+"""
+tradeoffs = [
+  "Plain SQL shows exactly what runs. An ORM such as SQLAlchemy saves typing but can hide slow queries.",
+  "SQLite needs no server and is great for one app on one machine. PostgreSQL is the usual choice when many processes write at once.",
+]
+when_not = ["A few settings that never change: a file is enough."]
+deeper = """
+An index lets the database find rows without reading the whole table. It costs space and makes writes a little slower.
+
+A transaction groups changes: all of them happen, or none. The N+1 problem is one query for a list and then one more per row. A join fixes it.
+"""
+[[interview]]
+question = "How do you prevent SQL injection?"
+strong = ["Values go as parameters, never glued into the text", "Shows the exact place in the project", "Escaping by hand is not enough"]
+weak = "“I check the input first.” Checks help, but parameters are the real answer."
+[[interview]]
+question = "Why this database?"
+strong = ["Names the needs: size, number of writers, hosting", "Knows the limit of the choice", "Says when it would change"]
+weak = "“Because it was easy.” That is honest. Add when it stops being enough."
+[[interview]]
+question = "This query is slow with a million rows. What do you do?"
+strong = ["Look at the query plan first", "Add an index for the columns in WHERE or JOIN", "Read fewer rows: use a limit or pages"]
+weak = "“Use a faster database.”"
+[[sources]]
+title = "Python docs: sqlite3, placeholders"
+url = "https://docs.python.org/3/library/sqlite3.html#sqlite3-placeholders"
+[[sources]]
+title = "SQLite docs: Appropriate uses for SQLite"
+url = "https://www.sqlite.org/whentouse.html"

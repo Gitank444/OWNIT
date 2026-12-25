@@ -1,0 +1,38 @@
+title = "Embeddings"
+needs = []
+short = "A text becomes a list of numbers. Texts with a similar meaning get similar numbers."
+basic = """
+An embedding model turns a text into a vector: a fixed-length list of numbers. It is trained so that texts with a similar meaning end up close together.
+
+To compare two texts you compare their vectors, often with cosine similarity. It looks at the angle: 1 means same direction, near 0 means little in common.
+
+You must use the same model for the documents and for the question. Vectors from two different models cannot be compared.
+"""
+example = """
+def cosine(a, b):
+    dot = sum(x * y for x, y in zip(a, b))
+    return dot / (length(a) * length(b))
+
+cosine(embed("When does the library open?"), embed("Library hours"))   # high
+"""
+tradeoffs = [
+  "Embeddings find the same meaning in other words. Keyword search is better for exact names, codes and numbers. Many systems use both.",
+  "A bigger model may find better matches, but its vectors need more space and time.",
+]
+when_not = ["You search for exact IDs, error codes or names.", "You have so little text that the model can read all of it."]
+deeper = """
+If all vectors have length 1, the dot product and cosine similarity give the same number.
+
+If you change the embedding model, you must compute all stored vectors again.
+"""
+[[interview]]
+question = "What is an embedding, in one minute?"
+strong = ["A list of numbers for a text", "Close vectors mean similar meaning", "It comes from a trained model", "Used here to find passages for a question"]
+weak = "“It is how the model stores knowledge.”"
+[[interview]]
+question = "You switch to a better embedding model. What else must change?"
+strong = ["All documents must be embedded again", "The question must use the new model too", "The score limit must be tested again"]
+weak = "“Only the model name in the config.”"
+[[sources]]
+title = "Claude docs: Embeddings"
+url = "https://platform.claude.com/docs/en/build-with-claude/embeddings"

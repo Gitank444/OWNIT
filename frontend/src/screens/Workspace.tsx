@@ -6,14 +6,20 @@ import { Project } from "../lib/project";
 import { link, type Route } from "../lib/router";
 import { BreakScreen } from "./BreakScreen";
 import { FlowScreen } from "./FlowScreen";
+import { InterviewScreen } from "./InterviewScreen";
+import { LearnScreen } from "./LearnScreen";
 import { MapScreen } from "./MapScreen";
 import { PracticeScreen } from "./PracticeScreen";
+import { ReportScreen } from "./ReportScreen";
 
 const SCREENS: { id: string; name: string; show: (route: Route) => React.ReactNode }[] = [
   { id: "map", name: "Map", show: (r) => <MapScreen params={r.params} /> },
   { id: "flow", name: "Watch a request", show: (r) => <FlowScreen params={r.params} /> },
   { id: "break", name: "Break it", show: (r) => <BreakScreen params={r.params} /> },
   { id: "practice", name: "Practice", show: (r) => <PracticeScreen key={r.params.toString()} params={r.params} /> },
+  { id: "learn", name: "Learn", show: (r) => <LearnScreen params={r.params} /> },
+  { id: "interview", name: "Interview", show: () => <InterviewScreen /> },
+  { id: "report", name: "Report", show: () => <ReportScreen /> },
 ];
 
 export function Workspace({ id, route }: { id: string; route: Route }) {

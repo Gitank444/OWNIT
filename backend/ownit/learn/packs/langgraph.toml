@@ -1,0 +1,50 @@
+title = "LangGraph and agents"
+needs = ["llm_api"]
+short = "Steps are nodes, arrows say what comes next, and a shared state travels along."
+basic = """
+A LangGraph graph has a state, nodes and edges. A node is a function. It gets the state and returns the fields it wants to change. An edge says which node runs next.
+
+A conditional edge calls a function that looks at the state and chooses the next node. With it you can branch, and go back to an earlier step, for example to search again with better words.
+
+If your code decides the path, it is a workflow. If the model decides which tool to use next, it is an agent. An agent is more flexible, and harder to predict and test.
+"""
+example = """
+graph = StateGraph(State)
+graph.add_node("retrieve", retrieve)
+graph.add_node("grade", grade)
+graph.add_conditional_edges("grade", choose, {"ok": "answer", "bad": "rewrite"})
+app = graph.compile()
+"""
+tradeoffs = [
+  "A graph makes branches, loops and saved state clear. For three steps in a row, three function calls are easier to read.",
+  "An agent can solve open tasks. It also costs more calls and can take strange paths. Give it a limit.",
+]
+when_not = ["The steps always run in the same order, with no loop and no saved state.", "One model call is enough."]
+deeper = """
+A checkpointer saves the state of a thread after steps. It is what makes chat memory, pauses for a human and recovery possible. Without one, nothing is kept between two runs.
+
+By default a node's value replaces the old one in the state. A reducer changes that, for example to add messages to a list.
+
+Every run has a recursion limit. Newer versions have a very high default, so set your own limit or count your loops in the state.
+"""
+[[interview]]
+question = "Why do you need a graph here, and not just function calls?"
+strong = ["Points to a real branch or loop in the graph", "Or to saved state between runs", "Admits it if there is neither"]
+weak = "“Because it is an AI project.”"
+[[interview]]
+question = "How do you make sure the loop ends?"
+strong = ["Shows the counter or condition in the code", "Knows the recursion limit exists", "Says what the user gets when it gives up"]
+weak = "“The model decides when to stop.”"
+[[interview]]
+question = "Is this an agent or a workflow?"
+strong = ["Workflow: the code fixes the possible paths", "Agent: the model picks the next action", "Gives the right word for this project"]
+weak = "“It uses LangGraph, so it is an agent.”"
+[[sources]]
+title = "LangGraph docs: Graph API"
+url = "https://docs.langchain.com/oss/python/langgraph/graph-api"
+[[sources]]
+title = "LangGraph docs: Workflows and agents"
+url = "https://docs.langchain.com/oss/python/langgraph/workflows-agents"
+[[sources]]
+title = "LangGraph docs: Persistence"
+url = "https://docs.langchain.com/oss/python/langgraph/persistence"

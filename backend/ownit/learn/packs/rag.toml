@@ -1,0 +1,45 @@
+title = "RAG"
+needs = ["llm_api", "vector_search"]
+short = "First find the right passages, then let the model answer from them."
+basic = """
+RAG means retrieval-augmented generation. The model does not know your documents. So for each question you search them, and put the best passages into the prompt.
+
+Before: load documents, split them into chunks, embed the chunks, store them. For each question: embed it, find the closest chunks, build a prompt, call the model.
+
+Bad answers often come from bad retrieval. If the right passage is not in the prompt, no prompt trick will help. Check the passages first.
+"""
+example = """
+chunks = retrieve(question, k=4)
+prompt = f"Answer only from these notes. Say so if they do not help.\\n{chunks}\\n\\nQuestion: {question}"
+answer = ask_model(prompt)
+"""
+tradeoffs = [
+  "Small chunks are precise but lose context. Big chunks keep context but mix topics.",
+  "RAG makes new facts available at once and can show sources. Fine-tuning changes how a model behaves, and is a poor way to add facts.",
+]
+when_not = ["All your text fits into one prompt.", "The question needs counting or sums over all documents: use a database query."]
+deeper = """
+Overlap repeats a little text at the border of two chunks, so a sentence is not cut in half.
+
+A re-ranker reads the question and each found passage together and sorts them again. It is more exact and slower, so it is used on the top results only.
+
+Test retrieval and answers separately. Otherwise you do not know which part to fix.
+"""
+[[interview]]
+question = "Walk me through one question, from the user to the answer."
+strong = ["Names the real functions in order", "Separates indexing from answering", "Says what the prompt contains", "Says what happens if nothing is found"]
+weak = "“It searches and then the model answers.” Name your functions and files."
+[[interview]]
+question = "The answer is wrong. How do you find out why?"
+strong = ["First look at the retrieved passages", "Right passage missing: fix chunks, k or search", "Right passage there: fix the prompt or the model"]
+weak = "“I would change the prompt.”"
+[[interview]]
+question = "How did you choose the chunk size?"
+strong = ["Explains small against big", "Knows the real values in the project", "Would test with known questions"]
+weak = "“From a tutorial.” Fine as a start. Say how you would check it."
+[[sources]]
+title = "The RAG paper: Lewis and others"
+url = "https://arxiv.org/abs/2005.11401"
+[[sources]]
+title = "LangChain docs: Retrieval"
+url = "https://docs.langchain.com/oss/python/deepagents/retrieval"

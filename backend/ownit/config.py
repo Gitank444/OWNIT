@@ -31,11 +31,12 @@ class Settings:
     web_dir: Path = ROOT / "frontend" / "dist"
     demo_dir: Path = ROOT / "fixtures" / "demo_rag"
     limits: Limits = field(default_factory=Limits)
-    # Mentor (optional). "auto" uses Claude when a key exists, otherwise stays off.
+    # Mentor (optional): auto, claude, off or fake. "auto" uses Claude when ANTHROPIC_API_KEY is set, otherwise it is
+    # off. "claude" also accepts a sign-in made with `ant auth login`.
     llm_provider: str = "auto"
     llm_model: str = "claude-opus-5-6"
-    llm_max_output_tokens: int = 4000
-    llm_timeout_s: float = 90.0
+    llm_max_output_tokens: int = 16_000  # thinking counts too
+    llm_timeout_s: float = 180.0
     llm_max_steps: int = 6
     llm_session_token_limit: int = 200_000
     # Extra browser origins that may call the API. Only used by the dev server.

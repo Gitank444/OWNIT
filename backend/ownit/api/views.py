@@ -8,6 +8,7 @@ from typing import Any
 
 from ownit.analyzer.model import Edge, Node
 from ownit.impact import SCENARIOS, Impact
+from ownit.learn import Pack, Place, concepts_in, load_packs
 from ownit.project import Project
 
 
@@ -28,10 +29,14 @@ def next_step(project: Project) -> dict[str, str]:
     if not any(r["origin"] == "break" for r in rows) and project.starts:
         return {"screen": "break", "title": "Break something, on purpose",
                 "why": "Guess what fails first, then see the truth."}
+    interviewed = any(i["finished"] for i in project.store.interviews(project.id))
+    if score >= 50 and not interviewed:
+        return {"screen": "interview", "title": "Try a mock interview",
+                "why": "Half of your map is inked. Now say it out loud."}
     if score < 100 and project.core:
         return {"screen": "practice", "title": "Prove what you know: 5 questions",
                 "why": "Only correct answers ink your map."}
-    return {"screen": "interview", "title": "Try a mock interview", "why": "Your map is inked. Now say it out loud."}
+    return {"screen": "report", "title": "Read your report", "why": "Your map is inked. See what to say about it."}
 
 
 def summary(project: Project) -> dict[str, Any]:
@@ -127,3 +132,18 @@ def impact_view(project: Project, impact: Impact) -> dict[str, Any]:
     items.sort(key=lambda i: (i["test"], order.get(i["kind"], 4), i["level"] != "will", i["id"]))
     return {"scenario": impact.scenario, "target": node_brief(project, project.graph.nodes[impact.target]),
             "affected": items, "open": impact.open_reasons}
+
+
+def concept_list(project: Project) -> list[dict[str, Any]]:
+    return [{"id": pack.id, "title": pack.data["title"], "short": pack.data["short"], "places": len(places),
+             "needs": [load_packs()[n].data["title"] for n in pack.needs]}
+            for pack, places in concepts_in(project.graph)]
+
+
+def concept_detail(project: Project, pack: Pack, places: list[Place]) -> dict[str, Any]:
+    data = pack.data
+    return {
+        "id": pack.id, **{k: data[k] for k in ("title", "short", "basic", "example", "tradeoffs", "when_not", "deeper",
+                                               "interview", "sources")},
+        "places": [{**asdict(p), "code": code(project, p.file, p.line, p.end_line)} for p in places],
+    }

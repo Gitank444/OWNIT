@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS traces (
     id INTEGER PRIMARY KEY, project TEXT, purpose TEXT NOT NULL, created REAL NOT NULL, data TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS llm_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, created REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS flags (name TEXT PRIMARY KEY, value INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS consent (
     project TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, provider TEXT NOT NULL, created REAL NOT NULL,
     PRIMARY KEY (project, provider)
@@ -174,3 +175,10 @@ class Store:
             self._write("INSERT OR REPLACE INTO consent VALUES (?,?,?)", (project, provider, time.time()))
         else:
             self._write("DELETE FROM consent WHERE project = ? AND provider = ?", (project, provider))
+
+    def flag(self, name: str) -> bool:
+        rows = self._read("SELECT value FROM flags WHERE name = ?", (name,))
+        return bool(rows and rows[0]["value"])
+
+    def set_flag(self, name: str, on: bool) -> None:
+        self._write("INSERT OR REPLACE INTO flags (name, value) VALUES (?,?)", (name, int(on)))

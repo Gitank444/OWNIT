@@ -3,21 +3,29 @@
 from __future__ import annotations
 
 from dataclasses import asdict
-from typing import Annotated, Any, Literal
+from typing import Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from ownit import __version__
 from ownit.api import views
+from ownit.api.interview import add_interview_routes
 from ownit.api.jobs import Jobs
+from ownit.api.mentor import add_mentor_routes
+from ownit.api.projects import Current, known_node
 from ownit.api.security import local_only
 from ownit.config import Settings, load_settings
 from ownit.impact import SCENARIOS, Scenario
 from ownit.ingest import IngestError
-from ownit.project import Library, Project
+from ownit.learn import concepts_in
+from ownit.mentor.mentor import Mentor
+from ownit.mentor.provider import MentorError, Provider
+from ownit.mentor.provider import create as create_provider
+from ownit.project import Library
+from ownit.report import build_report, to_markdown
 from ownit.store import Store
 
 
@@ -42,23 +50,7 @@ class Seen(BaseModel):
     node: str
 
 
-def find_project(ident: str, request: Request) -> Project:
-    project = request.app.state.library.get(ident)
-    if project is None:
-        raise HTTPException(404, "This project is not here any more. Go back to the start page.")
-    return project  # type: ignore[no-any-return]
-
-
-Current = Annotated[Project, Depends(find_project)]
-
-
-def known_node(project: Project, ident: str) -> str:
-    if ident not in project.graph.nodes:
-        raise HTTPException(404, "This part of the code was not found. It may have changed.")
-    return ident
-
-
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, provider: Provider | None = None) -> FastAPI:
     settings = settings or load_settings()
     app = FastAPI(title="OwnIt", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     store = Store(settings.data_dir)
@@ -70,6 +62,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(IngestError)
     def ingest_error(_request: Request, error: IngestError) -> JSONResponse:
         return JSONResponse({"error": {"code": error.code, "message": error.message}}, status_code=400)
+
+    @app.exception_handler(MentorError)
+    def mentor_error(_request: Request, error: MentorError) -> JSONResponse:
+        return JSONResponse({"error": {"code": error.code, "message": error.message}}, status_code=503)
 
     @app.exception_handler(HTTPException)
     def http_error(_request: Request, error: HTTPException) -> JSONResponse:
@@ -177,6 +173,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not body.answer or not set(body.answer) <= {o["id"] for o in question.options}:
             raise HTTPException(400, "Choose an answer first.")
         return project.answer(question, body.answer, "practice")
+
+    # --- learn and report ------------------------------------------------------------------
+
+    @app.get("/api/projects/{ident}/learn")
+    def learn(project: Current) -> list[dict[str, Any]]:
+        return views.concept_list(project)
+
+    @app.get("/api/projects/{ident}/learn/{concept}")
+    def learn_one(project: Current, concept: str) -> dict[str, Any]:
+        for pack, places in concepts_in(project.graph):
+            if pack.id == concept:
+                return views.concept_detail(project, pack, places)
+        raise HTTPException(404, "This project does not use this concept.")
+
+    @app.get("/api/projects/{ident}/report")
+    def report(project: Current) -> dict[str, Any]:
+        return {**build_report(project), "next": views.next_step(project)}
+
+    @app.get("/api/projects/{ident}/report.md")
+    def report_file(project: Current) -> PlainTextResponse:
+        text = to_markdown(build_report(project), views.next_step(project))
+        headers = {"Content-Disposition": 'attachment; filename="ownit-report.md"'}
+        return PlainTextResponse(text, media_type="text/markdown; charset=utf-8", headers=headers)
+
+    mentor = Mentor(settings, store, provider or create_provider(settings))
+    add_interview_routes(app, store, mentor)
+    add_mentor_routes(app, store, mentor)
 
     if (settings.web_dir / "index.html").exists():
         app.mount("/", StaticFiles(directory=settings.web_dir, html=True), name="web")

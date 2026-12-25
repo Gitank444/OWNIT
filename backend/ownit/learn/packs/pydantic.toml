@@ -1,0 +1,39 @@
+title = "Pydantic"
+needs = []
+short = "You describe the shape of data once. Pydantic checks that real data fits."
+basic = """
+A Pydantic model is a class that lists fields with types. When you create it from outside data, Pydantic checks every field. If something is wrong you get one error that lists all problems.
+
+By default it also converts: the text `"123"` becomes the number `123` for an `int` field. After that you can trust the object. A field without a default is required.
+
+FastAPI uses these models for request bodies and responses.
+"""
+example = """
+class ItemIn(BaseModel):
+    title: str = Field(min_length=1)
+    price: float
+    tags: list[str] = []
+
+ItemIn.model_validate({"title": "Pen", "price": "2.5"})   # price becomes 2.5
+"""
+tradeoffs = [
+  "Checking at the border keeps the rest of the code simple. It costs a little time for each object.",
+  "One model for everything is short, but input and output often need different fields. Two models are safer.",
+]
+when_not = ["Data that never leaves your own code: a dataclass is enough."]
+deeper = """
+Strict mode turns conversion off, so `"123"` is an error for an `int` field.
+
+`model_validate` checks data from outside. `model_construct` skips all checks, so use it only for data you already trust.
+"""
+[[interview]]
+question = "What does Pydantic protect you from in this project?"
+strong = ["Missing fields and wrong types from the client", "The error is clear and happens before my code runs", "It does not check business rules unless I add them"]
+weak = "“It makes the code clean.” Say which bad request it stops."
+[[interview]]
+question = "Is a Pydantic model the same as a database table?"
+strong = ["No. It describes data that comes in or goes out", "A table describes what is stored", "Mixing them can leak fields such as a password hash"]
+weak = "“Yes, they have the same fields.”"
+[[sources]]
+title = "Pydantic docs: Models"
+url = "https://docs.pydantic.dev/latest/concepts/models/"

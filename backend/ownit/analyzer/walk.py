@@ -409,6 +409,9 @@ class Walker:
 
     def package_edge(self, ctx: Ctx, ref: str, node: ast.AST, kind: str, **attrs: Any) -> None:
         name = package_of(ref)
+        if ref == "time.sleep" and kind == "calls":
+            self.graph.facts.append({"kind": "blocking", "src": ctx.owner, "file": self.file,
+                                     "line": getattr(node, "lineno", 0), "text": "time.sleep"})
         if ref.startswith("?") or not name or (name in self.stdlib and name not in SERVICE_STDLIB):
             return
         self.edge(ctx, f"pkg:{name}", kind, node, "outside package", True, api=ref, **attrs)

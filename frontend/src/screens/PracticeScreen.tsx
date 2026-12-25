@@ -1,3 +1,4 @@
+import { Rich } from "../components/Rich";
 import { useMemo, useRef, useState } from "react";
 import { Canvas, drawPlaces, type Painted } from "../components/Canvas";
 import { Chain, FromCode, Loading, Problem, Title } from "../components/ui";
@@ -10,11 +11,6 @@ const KIND_NAMES: Record<string, string> = {
   locate: "Find it", next: "Next step", trace: "Put in order", crash: "What breaks", delete: "What breaks", signature: "What must change",
   value: "Real value", dependency: "Outside package", route: "Graph route",
 };
-
-/** `code` between backticks becomes real code. */
-export function Rich({ text }: { text: string }) {
-  return <>{text.split("`").map((part, i) => (i % 2 ? <code key={i} className="break-words">{part}</code> : part))}</>;
-}
 
 export function PracticeScreen({ params }: { params: URLSearchParams }) {
   const { summary, reload: reloadSummary } = useProject();
