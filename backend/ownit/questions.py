@@ -22,6 +22,7 @@ KINDS: tuple[Kind, ...] = ("locate", "next", "trace", "crash", "delete", "signat
 NONE = "none"  # the option "none of these"
 MAX_OPTIONS = 6
 MAX_RIGHT = 4
+MAX_FUNCTIONS = 150  # in a big repo, ask about the most important ones
 
 
 @dataclass
@@ -68,7 +69,8 @@ class QuestionBank:
         self.seed = seed
         self.impact = ImpactEngine(graph)
         self.ranked = rank(graph)
-        self.functions = [graph.nodes[i] for i in self.ranked if not is_trivial(graph, graph.nodes[i])]
+        useful = [graph.nodes[i] for i in self.ranked if not is_trivial(graph, graph.nodes[i])]
+        self.functions = useful[:MAX_FUNCTIONS]
         self._names = Counter(n.name for n in graph.of_kind("function", "class") if not n.attrs.get("test"))
 
     # --- the bank --------------------------------------------------------------------------
