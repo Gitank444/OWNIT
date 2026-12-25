@@ -112,7 +112,7 @@ def test_break_it(client: TestClient, demo: str) -> None:
     result = client.post(f"{demo}/break", json=body).json()
     assert not result["correct"] and result["missed"] == ["GET /search"] and result["counts"]
     result = client.post(f"{demo}/break", json={**body, "prediction": ["GET /search", "POST /ask"]}).json()
-    assert result["correct"] and result["changes"][0]["after"] == "practised"
+    assert result["correct"] and result["repeat"] and result["changes"][0]["after"] == "seen"  # just copied
     chain = next(a for a in result["impact"]["affected"] if a["id"] == "GET /search")["chain"]
     assert [c["file"] for c in chain] == ["app/rag/retriever.py", "app/routers/ask.py", "app/routers/ask.py"]
 
@@ -206,3 +206,24 @@ def test_learn_and_report(client: TestClient, demo: str) -> None:
     text = client.get(f"{demo}/report.md").text
     assert text.startswith("# Campus Q&A (demo): ownership report") and "retrieve" in text
     assert client.get(demo).json()["ownership"]["score"] == 0  # reading proves nothing
+
+
+def test_an_answer_you_just_saw_is_no_proof(client: TestClient, demo: str) -> None:
+    def predict(target: str, *said: str) -> dict:  # type: ignore[type-arg]
+        body = {"target": target, "scenario": "crash", "prediction": list(said)}
+        return client.post(f"{demo}/break", json=body).json()  # type: ignore[no-any-return]
+
+    def state() -> str:
+        return str(client.get(f"{demo}/node", params={"id": target}).json()["state"])
+
+    target, truth = "app/rag/retriever.py::retrieve", ["POST /ask", "GET /search"]
+    assert not predict(target, "POST /ask")["correct"]
+    for _ in range(5):  # repeating it does not help, however often
+        result = predict(target, *truth)
+        assert result["correct"] and result["repeat"] and state() == "seen"
+    project = client.app.state.library.get(demo.rsplit("/", 1)[1])  # type: ignore[attr-defined]
+    same = next(q for q in project.bank(0).all.values() if q.kind == "crash" and target in q.covers)
+    assert client.post(f"{demo}/answer", json={"question": same.id, "answer": same.answer}).json()["repeat"]
+    for name in ("VectorStore.add", "VectorStore.search", "cosine"):
+        predict(f"app/rag/store.py::{name}", "none")
+    assert not predict(target, *truth)["repeat"] and state() == "practised"

@@ -14,7 +14,7 @@ from ownit.flows import Flow, build_flow
 from ownit.impact import Impact, ImpactEngine, Scenario
 from ownit.importance import core_nodes
 from ownit.ingest import Snapshot, load_github, load_local, parse_github_url, read_folder
-from ownit.mastery import Answer, State, node_hash, ownership, pick, states
+from ownit.mastery import Answer, State, just_shown, node_hash, ownership, pick, states
 from ownit.questions import Question, QuestionBank, grade
 from ownit.store import Store
 
@@ -62,14 +62,15 @@ class Project:
         """Grade, save, and say what changed."""
         before = self.states()
         result = grade(question, given)
-        hashes = {ident: node_hash(self.bank(0), ident) for ident in question.covers}
+        repeat = bool(result["correct"] and question.covers and just_shown(self.answers(), question))
+        hashes = {} if repeat else {ident: node_hash(self.bank(0), ident) for ident in question.covers}
         self.store.add_answer(
             self.id, question=question.id, kind=question.kind, prompt=question.prompt, given=given,
             expected=question.answer, correct=result["correct"], hashes=hashes, origin=origin,
         )
         after = self.states()
         return {
-            **result, "answer": question.answer, "explanation": question.explanation,
+            **result, "repeat": repeat, "answer": question.answer, "explanation": question.explanation,
             "notes": {k: v for k, v in question.notes.items() if k in {o["id"] for o in question.options}},
             "changes": [{"id": i, "name": self.graph.nodes[i].name, "before": before.get(i, "unknown"),
                          "after": after.get(i, "unknown")} for i in question.covers],

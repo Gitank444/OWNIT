@@ -43,8 +43,8 @@ export function Workspace({ id, route }: { id: string; route: Route }) {
             <a href="#/" className="font-head text-xl font-bold text-ink no-underline">OwnIt</a>
             <span className="max-w-56 truncate text-pencil" title={context.summary.name}>{context.summary.name}</span>
           </div>
-          <nav aria-label="Screens" className="order-3 w-full overflow-x-auto xl:order-none xl:w-auto">
-            <ul className="flex gap-1">
+          <nav aria-label="Screens" className="order-3 w-full xl:order-none xl:w-auto">
+            <ul className="flex flex-wrap gap-x-1">
               {SCREENS.map((s) => (
                 <li key={s.id}>
                   <a href={link(id, s.id)} aria-current={s === screen ? "page" : undefined}

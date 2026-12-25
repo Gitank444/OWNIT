@@ -22,3 +22,4 @@ Each entry: what, why, and the alternative that was not taken.
 18. **AI is on by itself only when `ANTHROPIC_API_KEY` is set.** With a sign-in made by `ant auth login`, set `OWNIT_LLM=claude`. *Alternative:* searching for sign-ins, which could start costs nobody expects.
 19. **If Claude declines a request, the API may answer with a fallback model** (`fallbacks="default"`, a beta feature). *Alternative:* showing the refusal at once.
 20. **The export contains no code, no project name and no file paths**, but function names can stand in questions and answers. The screen says so.
+21. **An answer you just saw is no proof.** After a miss the truth is on the screen. The same question counts again only after three answers to other questions. *Alternative:* counting an immediate retry, which would reward copying.

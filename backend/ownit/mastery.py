@@ -10,6 +10,7 @@ from ownit.importance import Importance
 from ownit.questions import Question, QuestionBank
 
 State = Literal["unknown", "seen", "practised", "owned"]
+REST = 3  # answers to other questions before a missed one counts again
 ORDER: dict[State, int] = {"unknown": 0, "seen": 1, "practised": 2, "owned": 3}
 
 
@@ -26,6 +27,22 @@ class Answer:
 def node_hash(bank: QuestionBank, ident: str) -> str:
     node = bank.graph.nodes.get(ident)
     return str(node.attrs.get("hash", node.id)) if node else ""
+
+
+def just_shown(answers: list[Answer], question: Question) -> bool:
+    """Did the user see this answer a moment ago? After a miss the truth is on the screen, so repeating it is no proof.
+
+    It is proof again after three answers to other questions.
+    """
+    others = 0
+    for answer in reversed(answers):
+        same = answer.kind == question.kind and bool(set(answer.hashes) & set(question.covers))
+        if same and not answer.correct:
+            return True
+        others += bool(answer.hashes) and not same  # a repeat that did not count has no hashes
+        if others == REST:
+            return False
+    return False
 
 
 def states(bank: QuestionBank, answers: Iterable[Answer], seen: Mapping[str, str]) -> dict[str, State]:

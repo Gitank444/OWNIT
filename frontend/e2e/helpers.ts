@@ -12,3 +12,7 @@ export async function score(request: APIRequestContext, id: string): Promise<num
   const summary = await (await request.get(`/api/projects/${id}`)).json() as { ownership: { score: number } };
   return summary.ownership.score;
 }
+
+export async function state(request: APIRequestContext, id: string, node: string): Promise<string> {
+  return ((await (await request.get(`/api/projects/${id}/node`, { params: { id: node } })).json()) as { state: string }).state;
+}

@@ -9,6 +9,7 @@ from typing import Any
 
 from ownit.analyzer.model import Edge, Graph
 from ownit.analyzer.stages import calls_model
+from ownit.analyzer.walk import is_test
 
 # What you install -> what you import, when the names differ.
 IMPORT_NAMES = {
@@ -30,6 +31,8 @@ BLOCKING = re.compile(
     r"httpx\.(get|post|put|patch|delete|request)|sqlite3\..+|psycopg2\..+|pymysql\..+|smtplib\..+|"
     r"(openai\.OpenAI|anthropic\.Anthropic|groq\.Groq)\(\)\..+)$"
 )
+_DEV = "(dev|test|lint|docs)"
+DEV_FILE = re.compile(rf"requirements[^/]*{_DEV}|{_DEV}[^/]*requirements|requirements/{_DEV}")
 MAX_EVIDENCE = 4
 
 
@@ -128,13 +131,14 @@ def _blocking(graph: Graph) -> list[Card]:
 
 
 def _secrets(graph: Graph) -> list[Card]:
-    if not graph.secrets:
+    found = [s for s in graph.secrets if not is_test(s["file"])]  # tests are full of made-up keys
+    if not found:
         return []
     return [Card(
         "secret", "There seems to be a secret written in your code. What would you do now?",
         "Everyone who can read the repository can use it. Git keeps old versions, so deleting the line is not enough. "
         "Replace the key, then read the new one from the environment.",
-        [_point(f"Looks like: {s['kind']}", s["file"], s["line"]) for s in graph.secrets][:MAX_EVIDENCE],
+        [_point(f"Looks like: {s['kind']}", s["file"], s["line"]) for s in found][:MAX_EVIDENCE],
         "It is a made-up value for a test or an example. Say so in a comment.",
         "llm_api", False,
     )]
@@ -178,7 +182,7 @@ def _unused(graph: Graph) -> list[Card]:
     unused = []
     for item in graph.declared:
         name = item["name"].lower().replace("-", "_").replace(".", "_")
-        if NOT_IMPORTED.match(name):
+        if NOT_IMPORTED.match(name) or DEV_FILE.search(item["file"]):
             continue
         if IMPORT_NAMES.get(name, name).split(".")[0].lower() not in used:
             unused.append(item)

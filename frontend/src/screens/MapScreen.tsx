@@ -148,7 +148,7 @@ function ListView({ map, view, choose, chosen }: { map: ProjectMap; view: MapVie
                   <details open={files.length < 12}>
                     <summary className="cursor-pointer"><span className="inline-flex items-center gap-2 align-middle">{states.length > 0 && <StateMark state={combine(states)} />}
                       <button className={row} aria-current={chosen === file.id} onClick={(e) => { e.preventDefault(); choose(file.id); }}>{file.id.slice(folder.length)}</button>
-                      <span className="text-xs text-pencil">{items.length} functions{states.length > 0 && `, ${states.filter((s) => s === "owned").length} of ${states.length} core owned`}</span></span></summary>
+                      <span className="text-xs text-pencil">{items.length} {items.length === 1 ? "function" : "functions"}{states.length > 0 && `, ${states.filter((s) => s === "owned").length} of ${states.length} core owned`}</span></span></summary>
                     <ul className="ml-6 mt-1 space-y-1">
                       {items.map((n) => <li key={n.id} className="flex items-center gap-2">{n.core && <StateMark state={n.state} />}<button className={row} aria-current={chosen === n.id} onClick={() => choose(n.id)}>{n.name}</button>{n.core && <span className="text-xs text-pencil">{STATE_NAMES[n.state]}</span>}</li>)}
                     </ul>

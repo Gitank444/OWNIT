@@ -55,7 +55,7 @@
   .btn-main:hover:not(:disabled) { background: var(--water); border-color: var(--water); }
   .btn-quiet { border-color: transparent; background: transparent; color: var(--water); padding-inline: .5rem; }
   .btn-small { min-height: 2rem; padding: .15rem .6rem; font-size: .9rem; }
-  .btn[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+  .btn[aria-pressed="true"], .btn[aria-pressed="true"]:hover:not(:disabled) { background: var(--ink); color: var(--sheet); }
   .field { width: 100%; min-height: 2.6rem; padding: .4rem .75rem; border: 1.5px solid var(--pencil);
     background: var(--sheet); color: var(--ink); }
   .sheet { background: var(--sheet); border: 1px solid var(--line); }

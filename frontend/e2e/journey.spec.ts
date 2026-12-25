@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openDemo, score } from "./helpers";
+import { openDemo, score, state } from "./helpers";
 
 test("demo: map, watch, break, practice, and ownership moves only by proof", async ({ page, request }) => {
   const errors: string[] = [];
@@ -37,6 +37,18 @@ test("demo: map, watch, break, practice, and ownership moves only by proof", asy
   await page.getByLabel("GET /search").check();
   await page.getByRole("button", { name: "Break it" }).click();
   await expect(page.getByRole("heading", { name: "Exactly right." })).toBeVisible();
+  await expect(page.getByText(/you saw this answer a moment ago/)).toBeVisible(); // repeating is no proof
+  expect(await state(request, id, "app/rag/retriever.py::retrieve")).toBe("seen");
+
+  // After three other questions the same prediction counts.
+  for (const other of ["app/rag/store.py::VectorStore.add", "app/rag/store.py::VectorStore.search", "app/rag/store.py::cosine"]) {
+    await request.post(`/api/projects/${id}/break`, { data: { target: other, scenario: "crash", prediction: ["none"] } });
+  }
+  await page.goto(`/#/p/${id}/break`);
+  await page.goto(`/#/p/${id}/break?target=${encodeURIComponent("app/rag/retriever.py::retrieve")}`);
+  await page.getByLabel("POST /ask").check();
+  await page.getByLabel("GET /search").check();
+  await page.getByRole("button", { name: "Break it" }).click();
   await expect(page.getByText(/moved from seen to practised/)).toBeVisible();
   expect(await score(request, id)).toBe(0); // one kind of proof is not enough
 

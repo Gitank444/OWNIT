@@ -157,8 +157,9 @@ function Outcome({ data, result, picked, again }: { data: BreakTargets; result: 
 }
 
 /** What this answer did to the map, in plain words. */
-export function Credit({ result }: { result: { correct: boolean; changes: BreakResult["changes"]; counts?: boolean } }) {
+export function Credit({ result }: { result: { correct: boolean; repeat: boolean; changes: BreakResult["changes"]; counts?: boolean } }) {
   if (result.counts === false) return <p className="border-l-4 border-ochre pl-3 text-sm">This one does not change your ownership. {"Some links are uncertain, or the answer is in the question itself, so it would not be fair proof."}</p>;
+  if (result.repeat) return <p className="border-l-4 border-ochre pl-3">Right, but you saw this answer a moment ago, so it is not proof yet. Answer three other questions, then try it again.</p>;
   return (
     <>
       {result.changes.map((c) => (

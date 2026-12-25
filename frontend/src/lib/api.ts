@@ -52,7 +52,7 @@ export interface Question {
   difficulty: number; covers: string[];
 }
 export interface Verdict {
-  correct: boolean; right: string[]; wrong: string[]; missed: string[]; answer: string[]; explanation: Evidence[];
+  correct: boolean; repeat: boolean; right: string[]; wrong: string[]; missed: string[]; answer: string[]; explanation: Evidence[];
   notes: Record<string, string>; changes: { id: string; name: string; before: State; after: State }[]; ownership: Ownership;
 }
 export interface BreakResult extends Verdict {

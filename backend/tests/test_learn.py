@@ -137,3 +137,13 @@ def test_demo_interview_knows_the_real_values() -> None:
     texts = [p["text"] for seed in range(6) for t in plan(bank, seed) for p in t["rubric"]]
     assert any("retrieve_node passes k=4" in t for t in texts)
     assert len(plan(bank)) == 8
+
+
+def test_made_up_keys_in_tests_and_dev_packages_are_no_topic(tmp_path: Path) -> None:
+    key = 'API_KEY = "sk-ant-api03-Zx81kQpL0vYtR3mNwB7cHd52JfGa9sUe"\n'
+    files = {"m.py": "import yaml\n", "tests/test_m.py": key, "requirements.txt": "pyyaml\n",
+             "requirements-dev.txt": "pandas\n"}
+    graph = analyze(load_local(str(folder(tmp_path / "a", files)), Limits()))
+    assert graph.secrets and find_cards(graph) == []
+    files["m.py"] += key
+    assert [c.id for c in find_cards(analyze(load_local(str(folder(tmp_path / "b", files)), Limits())))] == ["secret"]

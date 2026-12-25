@@ -14,11 +14,12 @@ export async function layout(drawing: Drawing, direction: "RIGHT" | "DOWN" = "RI
     "elk.spacing.nodeNode": "16", "elk.layered.spacing.nodeNodeBetweenLayers": "46", "elk.spacing.edgeNode": "14",
     "elk.spacing.edgeEdge": "9", "elk.layered.spacing.edgeNodeBetweenLayers": "14",
   };
+  const least = (width: number, height: number) => (direction === "DOWN" ? `(${height},${width})` : `(${width},${height})`); // ELK turns this value with the drawing
   const nodes = new Map<string, ElkNode>(drawing.boxes.map((b): [string, ElkNode] => [b.id, b.group
     ? {
       id: b.id, children: [], layoutOptions: {
         ...spacing, "elk.padding": "[top=34,left=12,bottom=12,right=12]",
-        "elk.nodeSize.constraints": "MINIMUM_SIZE", "elk.nodeSize.minimum": `(${24 + b.label.length * 7},60)`,
+        "elk.nodeSize.constraints": "MINIMUM_SIZE", "elk.nodeSize.minimum": least(24 + b.label.length * 7, 60),
       },
     }
     : {

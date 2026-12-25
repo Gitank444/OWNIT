@@ -105,10 +105,16 @@ export function Canvas({ drawing, label, painted = {}, chosen, choose, follow, c
   const [failed, setFailed] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const flow = useRef<ReactFlowInstance<BoxNode, RoadEdge> | null>(null);
+  const [visible, setVisible] = useState(false); // on a phone the map is hidden, and a map without size cannot be drawn
+  useEffect(() => {
+    const watch = new ResizeObserver(([entry]) => setVisible((entry?.contentRect.width ?? 0) > 0));
+    if (box.current) watch.observe(box.current);
+    return () => watch.disconnect();
+  }, []);
   useEffect(() => {
     let current = true;
     const frame = box.current?.getBoundingClientRect();
-    const work = land ? Promise.resolve(sheet(drawing, { width: (frame?.width ?? 1000) - 48, height: (frame?.height ?? 600) - 48 })) : layout(drawing);
+    const work = land ? Promise.resolve(sheet(drawing, { width: (frame?.width ?? 1000) - 48, height: (frame?.height ?? 600) - 48 })) : layout(drawing, frame && frame.height > frame.width * 1.1 ? "DOWN" : "RIGHT");
     work.then(
       (result) => { if (current) { setPlaced({ drawing, layout: result }); setFailed(false); } },
       () => { if (current) setFailed(true); },
@@ -129,19 +135,26 @@ export function Canvas({ drawing, label, painted = {}, chosen, choose, follow, c
     return points ? [{ id: road.id, type: "road" as const, source: road.from, target: road.to, data: { road, path: pathOf(points) }, zIndex: chosen === road.from || chosen === road.to ? 20 : 5 }] : [];
   }), [placed, chosen]);
 
+  // First the whole drawing, then the followed place, always in this order.
+  const ready = useRef<Layout | null>(null);
   useEffect(() => {
-    if (!placed) return;
-    const wait = window.setTimeout(() => void flow.current?.fitView({ padding: "24px", maxZoom: 1.3, minZoom: 0.3, duration: 0 }), 30);
+    if (!placed || !visible) return;
+    const center = (duration: number) => {
+      const node = follow ? flow.current?.getInternalNode(follow) : undefined;
+      if (!node || !flow.current) return;
+      const { x, y } = node.internals.positionAbsolute;
+      void flow.current.setCenter(x + (node.width ?? 100) / 2, y + (node.height ?? 36) / 2, { zoom: Math.max(0.85, flow.current.getZoom()), duration });
+    };
+    if (ready.current === placed.layout) {
+      center(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 500);
+      return;
+    }
+    const wait = window.setTimeout(() => {
+      ready.current = placed.layout;
+      void flow.current?.fitView({ padding: "24px", maxZoom: 1.3, minZoom: 0.3, duration: 0 }).then(() => center(0));
+    }, 30);
     return () => window.clearTimeout(wait);
-  }, [placed]);
-  useEffect(() => {
-    if (!follow || !flow.current || !placed) return;
-    const node = flow.current.getInternalNode(follow);
-    if (!node) return;
-    const { x, y } = node.internals.positionAbsolute;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    void flow.current.setCenter(x + (node.width ?? 100) / 2, y + (node.height ?? 36) / 2, { zoom: Math.max(0.85, flow.current.getZoom()), duration: calm ? 0 : 500 });
-  }, [follow, placed]);
+  }, [placed, visible, follow]);
 
   const shared = useMemo<Shared>(() => ({ ...painted, chosen, choose }), [painted, chosen, choose]);
   if (failed) return <p role="alert" className="p-4">The map could not be drawn. The list view shows the same information.</p>;
@@ -149,7 +162,7 @@ export function Canvas({ drawing, label, painted = {}, chosen, choose, follow, c
     <div ref={box} className={`relative ${className}`} role="region" aria-label={label} data-ready={placed?.drawing === drawing}>
       {!placed && <p role="status" className="absolute inset-0 p-6 text-pencil">Drawing the map…</p>}
       <Look.Provider value={shared}>
-        <ReactFlow<BoxNode, RoadEdge>
+        {visible && <ReactFlow<BoxNode, RoadEdge>
           nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onInit={(instance) => { flow.current = instance; }}
           nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false}
           minZoom={0.2} maxZoom={2} zIndexMode="manual" onlyRenderVisibleElements={nodes.length > 80} disableKeyboardA11y
@@ -163,7 +176,7 @@ export function Canvas({ drawing, label, painted = {}, chosen, choose, follow, c
               </marker>))}
             </defs>
           </svg>
-        </ReactFlow>
+        </ReactFlow>}
       </Look.Provider>
     </div>
   );
