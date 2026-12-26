@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import asdict
+from functools import lru_cache
 from typing import Any
 
 from ownit.analyzer.model import Edge, Node
@@ -15,6 +16,28 @@ from ownit.project import Project
 def node_brief(project: Project, node: Node) -> dict[str, Any]:
     return {"id": node.id, "kind": node.kind, "name": node.name, "file": node.file, "line": node.line,
             "certain": node.confidence == "certain", "test": bool(node.attrs.get("test"))}
+
+
+@lru_cache(maxsize=4)
+def journeys(project: Project) -> dict[str, dict[str, int]]:
+    """How long the way of each start point is, and how many of the project's own files it visits."""
+    sizes = {}
+    for entry in project.graph.entry_points():
+        if not entry.attrs.get("test"):
+            steps = project.flow(entry.id).steps
+            sizes[entry.id] = {"steps": len(steps), "stops": len({s.file for s in steps if s.file in project.sources})}
+    return sizes
+
+
+EASY_TO_FOLLOW = 40  # steps
+
+
+def best_journey(sizes: dict[str, dict[str, int]]) -> str | None:
+    """The request that teaches most: through many files, but not so long that nobody can follow it."""
+    def worth(ident: str) -> tuple[float, int]:
+        steps, stops = sizes[ident]["steps"], sizes[ident]["stops"]
+        return stops * min(1.0, EASY_TO_FOLLOW / max(1, steps)), -steps
+    return max(sizes, key=worth, default=None)
 
 
 def next_step(project: Project) -> dict[str, str]:
@@ -32,16 +55,17 @@ def next_step(project: Project) -> dict[str, str]:
     interviewed = any(i["finished"] for i in project.store.interviews(project.id))
     if score >= 50 and not interviewed:
         return {"screen": "interview", "title": "Try a mock interview",
-                "why": "Half of your map is inked. Now say it out loud."}
+                "why": "You own half of your map. Now say it out loud."}
     if score < 100 and project.core:
         return {"screen": "practice", "title": "Prove what you know: 5 questions",
-                "why": "Only correct answers ink your map."}
-    return {"screen": "report", "title": "Read your report", "why": "Your map is inked. See what to say about it."}
+                "why": "Only correct answers colour your map."}
+    return {"screen": "report", "title": "Read your report", "why": "The whole map is yours. See what to say about it."}
 
 
 def summary(project: Project) -> dict[str, Any]:
     graph = project.graph
     kinds = Counter(n.kind for n in graph.nodes.values())
+    sizes = journeys(project)
     languages = Counter(o["language"] for o in graph.others)
     return {
         "id": project.id, "name": graph.name, "kind": project.kind, "source": project.source,
@@ -51,7 +75,8 @@ def summary(project: Project) -> dict[str, Any]:
         "errors": [{k: e[k] for k in ("file", "line", "message")} for e in graph.errors],
         "secrets": graph.secrets,
         "not_analysed": [{"language": name, "files": count} for name, count in languages.most_common()],
-        "entries": [node_brief(project, n) for n in project.graph.entry_points() if not n.attrs.get("test")],
+        "entries": [{**node_brief(project, n), **sizes[n.id]} for n in project.graph.entry_points() if n.id in sizes],
+        "watch": best_journey(sizes),
         "ownership": project.ownership(), "next": next_step(project), "answered": len(project.answers()),
     }
 
@@ -136,6 +161,7 @@ def impact_view(project: Project, impact: Impact) -> dict[str, Any]:
 
 def concept_list(project: Project) -> list[dict[str, Any]]:
     return [{"id": pack.id, "title": pack.data["title"], "short": pack.data["short"], "places": len(places),
+             "files": sorted({p.file for p in places}),
              "needs": [load_packs()[n].data["title"] for n in pack.needs]}
             for pack, places in concepts_in(project.graph)]
 

@@ -140,7 +140,8 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
             item = project.graph.nodes[ident]
             scenarios = [s for s in SCENARIOS if project.engine.supports(s, item)]
             if scenarios:
-                found.append({**views.node_brief(project, item), "scenarios": scenarios})
+                found.append({**views.node_brief(project, item), "scenarios": scenarios,
+                              "dependents": ranked[ident].dependents})
         return {"targets": found[:400], "options": [views.node_brief(project, n) for n in project.starts]}
 
     @app.post("/api/projects/{ident}/break")

@@ -194,3 +194,12 @@ def test_reading_a_project_never_runs_it(tmp_path: Path) -> None:
     for question in bank.all.values():
         project.answer(question, question.answer, "practice")
     assert "helper.py::load" in project.graph.nodes and not mark.exists()
+
+
+def test_a_path_to_a_file_asks_for_its_folder(tmp_path: Path) -> None:
+    file = tmp_path / "main.py"
+    file.write_text("x = 1\n", encoding="utf-8")
+    with pytest.raises(IngestError) as caught:
+        load_local(str(file), LIMITS)
+    assert caught.value.code == "not_folder"
+    assert "file, not a folder" in caught.value.message and str(tmp_path) in caught.value.message

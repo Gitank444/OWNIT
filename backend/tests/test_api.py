@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ownit.api.app import create_app
+from ownit.api.views import best_journey
 from ownit.config import Settings
 from tests.helpers import folder
 
@@ -199,6 +200,7 @@ def test_learn_and_report(client: TestClient, demo: str) -> None:
     assert "langgraph" in [c["id"] for c in concepts]
     for concept in concepts:
         page = client.get(f"{demo}/learn/{concept['id']}").json()
+        assert concept["files"] == sorted({p["file"] for p in page["places"]})
         assert page["interview"] and all(p["code"]["lines"] for p in page["places"])
     assert client.get(f"{demo}/learn/sql").status_code == 404
     report = client.get(f"{demo}/report").json()
@@ -227,3 +229,14 @@ def test_an_answer_you_just_saw_is_no_proof(client: TestClient, demo: str) -> No
     for name in ("VectorStore.add", "VectorStore.search", "cosine"):
         predict(f"app/rag/store.py::{name}", "none")
     assert not predict(target, *truth)["repeat"] and state() == "practised"
+
+
+def test_the_first_request_to_watch_is_instructive(client: TestClient, demo: str) -> None:
+    data = client.get(demo).json()
+    by_id = {e["id"]: e for e in data["entries"]}
+    assert data["watch"] == "POST /ask"
+    assert by_id["POST /ask"]["stops"] > by_id["GET /health"]["stops"]
+    flow = client.get(f"{demo}/flow", params={"entry": "POST /ask"}).json()
+    assert by_id["POST /ask"]["steps"] == len(flow["steps"])
+    assert best_journey({"long": {"steps": 160, "stops": 20}, "good": {"steps": 24, "stops": 9}}) == "good"
+    assert best_journey({}) is None

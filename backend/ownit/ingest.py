@@ -270,6 +270,8 @@ def _walk(root: Path, limits: Limits, notices: list[str]) -> list[tuple[str, Pat
 
 
 def read_folder(root: Path, name: str, limits: Limits) -> Snapshot:
+    if root.is_file():
+        raise IngestError("not_folder", f"This is a file, not a folder. Open the folder it is in: {root.parent}")
     if not root.is_dir():
         raise IngestError("no_folder", "That folder does not exist. Copy the full path from File Explorer.")
     snapshot = Snapshot(name=name)
