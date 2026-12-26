@@ -80,17 +80,19 @@ const ProvinceBox = memo(function ProvinceBox({ province: p, rect, paint, mark, 
   const state = p.counted ? p.state : "none";
   // The name for a screen reader starts with what everybody sees.
   const sub = tie ?? p.sub, text = mark && fitted(mark, rect.width);
-  const seen = mark ? `${mark.step ? `${mark.step} ` : ""}${text} ${p.label}, ${p.title}` : `${p.title.endsWith(p.label) ? p.title : p.label}${sub ? ` ${sub}` : ""}`;
+  const plainName = `${p.title.endsWith(p.label) ? p.title : p.label}${sub ? ` ${sub}` : ""}`;
+  const waits = Boolean(mark?.delay); // the file looks normal until the break arrives
+  const seen = mark ? `${waits ? `${plainName} ` : ""}${text} ${p.label}${mark.step ? ` ${mark.step}` : ""}, ${p.title}` : plainName;
   const words = [seen, p.counted && paint === "map" ? STATE_NAMES[p.state] : "", mark?.words].filter(Boolean).join(", ");
   const open = cells && cells.length > 0;
   const Tag = choose ? "button" : "div";
   return (
     <div className="absolute" data-hue={paint === "grey" ? "none" : p.hue} style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}>
       <Tag {...(choose ? { type: "button" as const, onClick: () => choose(p.id), onPointerEnter: () => point?.(p.id), onPointerLeave: () => point?.(null), onFocus: () => point?.(p.id), onBlur: () => point?.(null) } : { role: "img" })}
-        className="province" data-kind={p.kind} data-state={state} data-plain={plain || undefined} data-chosen={chosen || undefined} data-tie={tie ? true : undefined} data-mark={mark?.tone} data-fresh={fresh || undefined}
+        className="province" data-kind={p.kind} data-state={state} data-plain={plain || undefined} data-chosen={chosen || undefined} data-tie={tie ? true : undefined} data-mark={mark?.tone} data-fresh={fresh || undefined} data-open={open || undefined}
         aria-label={words} title={p.title} aria-pressed={choose && p.kind !== "rest" && p.kind !== "folder" ? chosen : undefined}>
         {state === "owned" && !plain && <span className="flood" aria-hidden />}
-        {!open && !mark && <span className="province-text">
+        {!open && (!mark || waits) && <span className="province-text">
           {p.kind === "service" && <Icon name={serviceIcon(p.sub ?? "")} size={20} />}
           <span className="min-w-0">
             <span className="province-name">{p.label} </span>
@@ -99,8 +101,8 @@ const ProvinceBox = memo(function ProvinceBox({ province: p, rect, paint, mark, 
         </span>}
         {state === "owned" && !plain && !open && <span className="stamp" aria-hidden><Icon name="check" size={16} weight={3.2} /></span>}
         {mark && <span key={`${mark.tone}${mark.text}`} className="mark" data-tone={mark.tone} style={{ animationDelay: `${mark.delay ?? 0}s` }}>
-          <Icon name={MARK_ICON[mark.tone]} size={20} weight={2.8} />
-          <span className="min-w-0"><span className="province-name">{mark.step && <b className="mr-0.5">{mark.step} </b>}<Soft text={text!} /> </span><span className="province-sub">{p.label}</span></span>
+          <Icon name={MARK_ICON[mark.tone]} size={18} weight={2.8} />
+          <span className="min-w-0"><span className="province-name"><Soft text={text!} /> </span><span className="province-sub">{p.label} </span></span>{mark.step && <b className="mark-step">{mark.step}</b>}
         </span>}
       </Tag>
       {open && <Streets province={p} rect={rect} cells={cells} cell={cell} choose={choose} />}
@@ -109,7 +111,7 @@ const ProvinceBox = memo(function ProvinceBox({ province: p, rect, paint, mark, 
 });
 
 /** Several names on one small file become a number. The side panel lists them all. */
-const fitted = ({ text, count = 1, door }: Mark, width: number) => (count > 1 && text.length > ((width - 62) / 8.4) * 1.8 ? `${count} ${door ? "requests" : "functions"}` : text);
+const fitted = (mark: Mark, width: number) => { const { text, count = 1, door } = mark; return count > 1 && text.length > ((width - (mark.step ? 72 : 46)) / 8.4) * 1.8 ? `${count} ${door ? "start points" : "functions"}` : text; };
 
 /** Long names break after a dot or underscore, and before a slash. */
 const Soft = ({ text }: { text: string }) => <>{text.split(/(?<=[._])|(?=\/)/).map((part, i) => <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>)}</>;
@@ -120,7 +122,7 @@ function streets(count: number, rect: Rect) {
   let best = { scale: 0, columns: 1 };
   for (let columns = 1; columns <= 5; columns++) {
     const lines = Math.ceil(count / columns);
-    const scale = Math.min((rect.width - 6) / (columns * 178 + 8), (rect.height - 6) / (lines * 46 + 40), 0.52);
+    const scale = Math.min((rect.width - 4) / (columns * 178 + 30), (rect.height - 4) / (lines * 46 + 56), 0.52);
     if (scale > best.scale) best = { scale, columns };
   }
   return best;
@@ -136,7 +138,7 @@ function Streets({ province, rect, cells, cell, choose }: { province: Province; 
         {shown.map((n) => (
           <button key={n.id} type="button" className="street" data-state={n.core ? n.state : "none"} aria-pressed={cell === n.id} onClick={() => choose?.(n.id)}
             aria-label={`${n.name}, ${n.core ? STATE_NAMES[n.state] : "not part of your score"}`} title={n.name}>
-            {n.core && <StateMark state={n.state} size={15} />}<span className="truncate">{n.name}</span>
+            {n.core && <StateMark state={n.state} size={15} />}<span className="truncate">{n.name.split(".").at(-1)}</span>
           </button>
         ))}
         {shown.length < cells.length && <button type="button" className="street" data-state="none" onClick={() => choose?.(province.id)}>{cells.length - shown.length} more in the panel</button>}
@@ -154,7 +156,7 @@ function Ways({ sheet, ways }: { sheet: Sheet; ways: { id: string; from: string;
       <defs>
         {(["ink", "fail"] as const).map((c) => <marker key={c} id={`tip-${c}`} viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0.5 L9.5 5 L0 9.5z" fill={`var(--${c})`} /></marker>)}
       </defs>
-      {drawn.map((w) => <path key={`${w.id}-edge`} d={w.path} className="way-edge" data-look={w.look} style={{ animationDelay: `${w.delay ?? 0}s` }} />)}
+      {drawn.map((w) => <path key={`${w.id}-edge`} d={w.path} className="way-edge" data-look={w.look} style={{ animationDelay: `${(w.delay ?? 0) + 0.25}s` }} />)}
       {drawn.map((w) => <path key={w.id} d={w.path} pathLength={w.look === "fail" || w.look === "walk" ? 1 : undefined} className="way" data-look={w.look} style={{ animationDelay: `${w.delay ?? 0}s` }}
         markerEnd={w.look === "fail" || w.look === "may" ? undefined : "url(#tip-ink)"} />)}
       {drawn.filter((w) => w.look === "walk").map((w) => <circle key={`${w.id}-dot`} r="8" className="traveller" style={{ offsetPath: `path("${w.path}")` }} />)}
@@ -211,7 +213,7 @@ export function Atlas({ map, view, label, className = "", mode = "sail", paint, 
   const world = drawn && (
     <>
       <LandLayer drawing={drawn.drawing} sheet={drawn.atlas} grey={paint?.quiet === "grey"} pale={paint?.quiet === "pale"} lines={!active && !paint} />
-      {ways.length > 0 && <Ways sheet={drawn.atlas} ways={ways} />}
+      {ways.length > 0 && !deep && <Ways sheet={drawn.atlas} ways={ways} />}
       {[...drawn.drawing.islands.flatMap((i) => i.provinces), ...drawn.drawing.services].map((p) => (
         <ProvinceBox key={p.id} province={p} rect={drawn.atlas.provinces.get(p.id)!} paint={paint?.quiet ?? "map"} mark={marks.get(p.id)} chosen={p.id === box} tie={ties.words.get(p.id)}
           faded={Boolean((active && p.id !== active && !ties.words.has(p.id)) || (fits && !fits(p)))} fresh={fresh?.has(p.id) ?? false}
@@ -230,8 +232,8 @@ export function Atlas({ map, view, label, className = "", mode = "sail", paint, 
           <button className="btn btn-small" onClick={() => canvas.current?.whole()}><Icon name="whole" size={16} />Whole map</button>
         </div>}
       </div>}
-      <div ref={frame} role="region" aria-label={label} data-ready={Boolean(drawn)} className={`relative min-w-0 ${sail ? "min-h-72 flex-1" : "overflow-hidden"}`}
-        style={sail || !drawn ? undefined : { height: drawn.atlas.height * scale }}>
+      <div ref={frame} role="region" aria-label={label} data-ready={Boolean(drawn)} className={`relative min-w-0 ${sail ? "min-h-72 flex-1" : "still overflow-hidden"}`}
+        style={sail || !drawn ? undefined : { height: drawn.atlas.height * scale, ...onPaper(drawn.atlas) }}>
         {drawn && (sail
           ? <Sail ref={canvas} sheet={drawn.atlas} home={drawn.drawing.home} size={size!} follow={follow} deepen={paint ? undefined : setDeep}>{world}</Sail>
           : <div className="absolute top-0 origin-top-left" style={{ width: drawn.atlas.width, height: drawn.atlas.height, transform: `scale(${scale})`, left: Math.max(0, (size!.width - drawn.atlas.width * scale) / 2) }}>{world}</div>)}
@@ -254,13 +256,20 @@ function gather(paint: Paint | undefined, drawing: Drawing | undefined): Map<str
     // Start points say more than the functions between them.
     const same = list.filter((m) => m.tone === lead.tone), doors = same.filter((m) => m.door);
     const all = [...new Set((lead.tone === "now" || lead.tone === "target" ? [lead] : doors.length > 0 ? doors : same).map((m) => m.text))];
-    return [id, { ...lead, text: all.join(", "), count: all.length, words: list.map((m) => m.words).join(", "), delay: Math.min(...list.map((m) => m.delay ?? 0)) }];
+    return [id, { ...lead, text: all.join(", "), count: all.length, door: doors.length > 0, words: list.map((m) => m.words).join(", "), delay: Math.min(...list.map((m) => m.delay ?? 0)) }];
   });
   if (merged.some(([, m]) => m.tone === "fail" || m.tone === "may")) {
     merged.sort(([, a], [, b]) => (a.delay ?? 0) - (b.delay ?? 0)).forEach(([, m], i) => { m.step = String(i + 1); });
   }
   return new Map(merged);
 }
+
+/** A printed page is narrower than the window: the same map, scaled to the paper. */
+function onPaper({ width, height }: Sheet): React.CSSProperties {
+  const fit = Math.min(1, PAPER / width);
+  return { "--paper": fit, "--paper-width": `${width * fit}px`, "--paper-height": `${height * fit}px` } as React.CSSProperties;
+}
+const PAPER = 660; // px, an A4 or Letter page with normal margins
 
 /** What the active file (or one function in it) uses, and what uses it. */
 function tiesOf(map: ProjectMap, drawing: Drawing | undefined, active: string | null, chosen: string | null): { links: Link[]; words: Map<string, string> } {
@@ -350,9 +359,9 @@ export function AtlasPicture({ sheet, ink = false, labels = false }: { sheet: Sh
                 <rect {...r} rx="9" fill={p.counted ? "var(--card)" : "var(--t)"} stroke="var(--c)" strokeWidth={labels ? 2 : 4} />
                 {half && <path d={`M${r.x + 4},${r.y + r.height / 2}h${r.width - 8}`} stroke="var(--c)" strokeWidth={r.height * 0.45} strokeDasharray="9 9" />}
                 {full && <rect {...r} rx="9" fill="var(--c)" className={ink ? "ink" : undefined} style={{ animationDelay: `${delay}s` }} />}
-                {labels && <text x={r.x + 16} y={r.y + r.height / 2 + 5} className="max-sm:hidden" fontSize="15.5" fontWeight="650" fill="var(--ink)">{p.label}</text>}
-                {labels && full && <g className={ink ? "ink-text" : undefined} style={{ animationDelay: `${delay + 0.25}s` }}><text x={r.x + 16} y={r.y + r.height / 2 + 5} className="max-sm:hidden" fontSize="15.5" fontWeight="650" fill="var(--on)">{p.label}</text>
-                  {r.width > 60 + p.label.length * 8.6 && <><circle cx={r.x + r.width - 24} cy={r.y + r.height / 2} r="11" fill="var(--on)" /><path d={`M${r.x + r.width - 29},${r.y + r.height / 2}l3.6,4 6.4-8`} fill="none" stroke="var(--c)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></>}</g>}
+                {labels && <text x={r.x + 16} y={r.y + r.height / 2 + 5} className="max-sm:hidden" fontSize="17.5" fontWeight="650" fill="var(--ink)">{p.label}</text>}
+                {labels && full && <g className={ink ? "ink-text" : undefined} style={{ animationDelay: `${delay + 0.25}s` }}><text x={r.x + 16} y={r.y + r.height / 2 + 5} className="max-sm:hidden" fontSize="17.5" fontWeight="650" fill="var(--on)">{p.label}</text>
+                  {r.width > 56 + p.label.length * 9.6 && <><circle cx={r.x + r.width - 24} cy={r.y + r.height / 2} r="11" fill="var(--on)" /><path d={`M${r.x + r.width - 29},${r.y + r.height / 2}l3.6,4 6.4-8`} fill="none" stroke="var(--c)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></>}</g>}
               </g>
             );
           })}

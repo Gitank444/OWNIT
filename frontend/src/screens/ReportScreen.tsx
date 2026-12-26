@@ -31,7 +31,7 @@ export function ReportScreen() {
             <a className="btn print:hidden" href={projectUrl(summary.id, "/report.md")} download="ownit-report.md"><Icon name="save" />Save as Markdown</a>
           </div>
           <div className="mt-5 grid items-center gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
-            <p className="font-head text-[4.2rem] leading-none font-extrabold tabular-nums">{own.score}%</p>
+            <p className="font-head text-[4.2rem] leading-none font-extrabold tabular-nums">{own.core > 0 ? `${own.score}%` : "No score"}</p>
             <div><Meter big ownership={own} lands={map.lands} />
               <dl className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-small font-semibold">{(["owned", "practised", "seen", "unknown"] as const).map((s) => <div key={s} className="flex items-center gap-1.5"><StateMark state={s} hue="teal" /><dt>{STATE_NAMES[s]}</dt><dd className="tabular-nums">{own.counts[s]}</dd></div>)}</dl></div>
           </div>
@@ -41,8 +41,8 @@ export function ReportScreen() {
       <div className="mx-auto max-w-6xl space-y-10 px-4 py-8 lg:px-7">
       <section className="next flex flex-wrap items-center justify-between gap-x-6 print:hidden"><div className="min-w-0"><h2>{move.title}</h2><p className="mt-1">{move.why}</p></div><a className="btn mt-0! max-sm:mt-3!" href={move.href}>{move.button}</a></section>
       <div className="grid gap-8 md:grid-cols-2">
-        <Rows title="Strong" rows={data.strong} empty="Nothing yet. Answer two different kinds of question about one function." />
-        <Rows title="Work on these first" rows={data.weak} empty="Nothing left. The whole map is yours." practise />
+        <Rows title="Strong" rows={data.strong} empty={own.core > 0 ? "Nothing yet. Answer two different kinds of question about one function." : "OwnIt cannot say this for such a small project."} />
+        <Rows title="Work on these first" rows={data.weak} empty={own.core > 0 ? "Nothing left. The whole map is yours." : "This project has too little code to build fair questions, so there is nothing to prove."} practise />
       </div>
       <section>
         <h2>Choices you may have to defend</h2>

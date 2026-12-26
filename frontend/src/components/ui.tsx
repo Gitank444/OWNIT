@@ -131,8 +131,8 @@ export function Meter({ ownership, lands, big = false }: { ownership: Ownership;
   const { score, counts, core } = ownership;
   const parts = lands.filter((l) => l.weight > 0);
   return (
-    <div className="w-full" role="img" aria-label={`Ownership ${score} percent. ${counts.owned} of ${core} core functions owned, ${counts.practised} practised.`}>
-      {!big && <div className="flex items-baseline justify-between gap-3 leading-none"><span className="text-tiny font-semibold">You own</span><strong className="font-head text-lead font-extrabold tabular-nums">{score}%</strong></div>}
+    <div className="w-full" role="img" aria-label={core === 0 ? "No score: this project has too little code." : `Ownership ${score} percent. ${counts.owned} of ${core} core functions owned, ${counts.practised} practised.`}>
+      {!big && <div className="flex items-baseline justify-between gap-3 leading-none"><span className="text-tiny font-semibold">You own</span><strong className="font-head text-lead font-extrabold tabular-nums">{core > 0 ? `${score}%` : "no score"}</strong></div>}
       <div className={`flex gap-[3px] ${big ? "h-6" : "mt-1.5 h-3"}`}>
         {parts.length === 0 && <span className="flex-1 rounded-[3px] bg-quiet" />}
         {parts.map((l) => (

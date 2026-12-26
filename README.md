@@ -30,13 +30,19 @@ Your progress is in the `data` folder. Delete the folder to start from zero.
 
 ## The screens
 
-- **Map**: files are plots, functions are parcels. Code you have not proven is a faint outline. Proven code is inked.
-- **Watch a request**: every step from the endpoint to the answer.
-- **Break it**: choose a function and what happens to it, predict what fails, then see the real chain.
-- **Practice**: five computed questions. Missed ones come back in another form.
-- **Learn**: short lessons, only for techniques your project uses, with the place in your code.
+Your project is an atlas. Each folder is an island with its own colour, and each file is a province on it. A pale province
+is not proven yet. A province in full colour with a check mark is yours. The bar at the top shows the same colours, so you
+see where you are strong. There is a light and a dark theme.
+
+![The map, half owned, in both themes](docs/screens/half-owned.jpg)
+
+- **Map**: choose a file to see its links and functions. Choose it again to go inside. The list shows the same content.
+- **Watch a request**: every step from the endpoint to the answer, drawn on your map. Long ones are split into parts.
+- **Break it**: choose a function, predict what fails, then watch the break spread over the map.
+- **Practice**: five computed questions, with the part of the map they are about. Missed ones come back in another form.
+- **Learn**: a path through the techniques your project uses, with the place in your code.
 - **Interview**: eight questions on your project. You compare your answer with the points of a strong one.
-- **Report**: what you own, what is weak, choices you may have to defend. You can save it as Markdown.
+- **Report**: what you own, what is weak, choices you may have to defend. You can save it as Markdown or print it.
 
 **Ownership** goes up only through correct answers to computed questions. A function is yours after correct answers to two
 different kinds of question. When its code changes, it starts again. Looking, reading and AI marks never count.

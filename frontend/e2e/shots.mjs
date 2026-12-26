@@ -16,7 +16,7 @@ const wait = (page, ms = 700) => page.waitForTimeout(ms);
 const target = encodeURIComponent("app/rag/retriever.py::retrieve");
 
 const screens = {
-  start: async (p) => { await p.goto(`${base}/#/`); },
+  start: async (p) => { await p.goto(`${base}/#/`); await wait(p, 3000); },
   map: async (p) => { await p.goto(`${home}/map`); await wait(p, 1200); },
   "map-node": async (p) => { await p.goto(`${home}/map?node=${target}`); await wait(p, 1200); await p.getByRole("button", { name: /^app\/rag\/store\.py|^file app\/rag\/store/ }).click(); await wait(p); },
   "map-list": async (p) => { await p.goto(`${home}/map`); await p.getByRole("button", { name: "List", exact: true }).click(); },
@@ -29,6 +29,7 @@ const screens = {
   "practice-end": async (p) => {
     await p.goto(`${home}/practice`);
     for (let i = 0; i < 5; i++) {
+      await p.getByText(`Question ${i + 1} of 5`).waitFor();
       if (await p.locator("fieldset input").count()) await p.locator("fieldset input").first().check();
       await p.getByRole("button", { name: "Check my answer" }).click(); await p.getByRole("button", { name: /Next question|Finish/ }).click();
     }

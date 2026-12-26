@@ -20,6 +20,8 @@ export function LearnScreen({ params }: { params: URLSearchParams }) {
   if (!data) return <Loading />;
   if (data.length === 0) return <Empty icon="learn" title="No lesson for this project yet"><p>OwnIt has no lesson for the techniques in this code.</p><a className="btn btn-go" href={link(summary.id, "practice")}>Go to practice</a></Empty>;
   const chosen = data.find((c) => c.id === params.get("concept")) ?? data[0]!;
+  // On a phone the path runs sideways: bring the current stop into view.
+  const show = (stop: HTMLLIElement | null) => { const path = stop?.parentElement; if (path && path.scrollWidth > path.clientWidth) path.scrollLeft = stop!.offsetLeft - path.offsetLeft - 60; };
   // Each stop has the colour of the island where the idea is used most.
   const home = (row: ConceptRow) => map.lands.map((l) => ({ l, n: row.files.filter((f) => map.folderOf(f) === l.folder).length })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n)[0]?.l;
   return (
@@ -31,7 +33,7 @@ export function LearnScreen({ params }: { params: URLSearchParams }) {
           {data.map((c, i) => {
             const land = home(c), now = c === chosen;
             return (
-              <li key={c.id} className="relative max-lg:flex-none lg:pb-2" data-hue={land?.hue ?? "none"}>
+              <li key={c.id} ref={now ? show : undefined} className="relative max-lg:flex-none lg:pb-2" data-hue={land?.hue ?? "none"}>
                 {i < data.length - 1 && <span aria-hidden className="absolute top-8 -bottom-2 left-[1.45rem] w-[3px] bg-ink max-lg:hidden" />}
                 <a href={link(summary.id, "learn", { concept: c.id })} aria-current={now ? "page" : undefined}
                   className="relative flex items-center gap-3 rounded-box px-2.5 py-1.5 no-underline hover:bg-shallow aria-[current=page]:bg-card">

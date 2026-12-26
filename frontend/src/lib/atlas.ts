@@ -128,7 +128,7 @@ function arrange(parts: Shape[][]): Shape[] {
 const MARGIN = 30; // shallow water around everything
 
 function serviceShape(services: Province[]): Shape {
-  const widths = services.map((s) => Math.max(116, 58 + Math.max(wide(s.label, 14.5), wide(s.sub ?? "", SMALLEST))));
+  const widths = services.map((s) => Math.max(116, 70 + Math.max(wide(s.label, FONT), wide(s.sub ?? "", SMALLEST))));
   return { width: widths.reduce((s, w) => s + w + 18, -18), height: 50, place: (x, y, w, h, out) => {
     let left = x + (w - widths.reduce((s, v) => s + v + 18, -18)) / 2;
     services.forEach((s, i) => { out.set(s.id, { x: left, y: y + (h - 50) / 2, width: widths[i]!, height: 50 }); left += widths[i]! + 18; });

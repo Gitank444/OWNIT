@@ -11,6 +11,7 @@ interface Trace {
 export function TracesScreen() {
   const { data, error, reload } = useData<{ mentor: MentorStatus; traces: Trace[] }>("/api/traces");
   return (
+    <div className="min-h-screen bg-sea">
     <main className="mx-auto max-w-5xl p-4 md:p-6">
       <div className="mb-6 flex items-center justify-between"><a href="#/" className="font-head text-title font-extrabold no-underline">OwnIt</a><ThemeButton /></div>
       <Title sub="Each time the AI mentor was used on this computer: what it looked up, what our check removed, and what it cost." className="mb-5">AI calls</Title>
@@ -29,5 +30,6 @@ export function TracesScreen() {
         ))}
       </ul>
     </main>
+    </div>
   );
 }

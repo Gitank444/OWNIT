@@ -14,7 +14,7 @@ Each entry: what, why, and the alternative that was not taken.
 10. **Core functions are only those that can be proven** (at least two kinds of question exist). Otherwise 100% would be impossible and the score would be unfair. *Alternative:* list all important functions and leave some stuck at "Practised".
 11. **Crash questions are not asked about the endpoint's own function**, because the answer is in the question.
 12. **"Delete" questions have an option "None. The error only comes later"**, because knowing when an error appears is half of understanding imports.
-13. **The map is a tiled "land sheet", not an automatic graph layout.** ELK made a whole-project graph tiny and unreadable. Files are plots, functions are parcels inside, and lines appear for the selected part. ELK is still used for the flow and break-it pictures. *Alternative:* one big node-link graph.
+13. *(Replaced by 22 to 25.)* **The map is a tiled "land sheet", not an automatic graph layout.** ELK made a whole-project graph tiny and unreadable. Files are plots, functions are parcels inside, and lines appear for the selected part. ELK is still used for the flow and break-it pictures. *Alternative:* one big node-link graph.
 14. **Work that blocks during startup is not reported** as a blocking call in async code: nobody is waiting yet. *Alternative:* reporting it as "worth checking", which would teach people to ignore the cards.
 15. **Self-assessed interview:** you answer first, and only then see the points and tick what you said. The rubric is not even sent to the browser before the answer. *Alternative:* showing points and answer box together.
 16. **An AI mark needs a quote that is really in the answer.** Code checks this. A mark without a real quote counts as "no". This also stops an answer (or a comment in the repo) that asks for full marks. *Alternative:* trusting the model's score.
@@ -23,3 +23,18 @@ Each entry: what, why, and the alternative that was not taken.
 19. **If Claude declines a request, the API may answer with a fallback model** (`fallbacks="default"`, a beta feature). *Alternative:* showing the refusal at once.
 20. **The export contains no code, no project name and no file paths**, but function names can stand in questions and answers. The screen says so.
 21. **An answer you just saw is no proof.** After a miss the truth is on the screen. The same question counts again only after three answers to other questions. *Alternative:* counting an immediate retry, which would reward copying.
+
+## UI redesign
+
+22. **Our own small layout and line router, instead of ELK and React Flow nodes.** Islands are packed by the weight of their folders, and lines run only in the gaps, so they never cross a file. React Flow only moves and zooms the view. `elkjs` and `motion` are removed. *Alternative:* ELK, which put lines behind boxes and wasted the canvas.
+23. **Order and colour of the islands depend only on the code**, never on progress or window size. A click does not move the map. There are six colours; from the seventh folder on they repeat, so every island also shows its name.
+24. **Too much for the screen means less detail, not smaller text.** Small folders fold into islets, and files into "5 more files". Text on the map starts at 12 px or more.
+25. **Phones get another drawing.** The map becomes one column, and "Watch" and "Break it" show the way from top to bottom. *Alternative:* a tiny map.
+26. **Yellow only for the one next action, red only for failures.** The line under the current screen in the menu is therefore dark, not yellow as in the reference picture.
+27. **Four new read-only API fields:** `steps` and `stops` per start point, `watch` (the request to show first), `dependents` per breakable function, `files` per lesson. The first request is the one with the most own files, where more than 40 steps count against it. Scoring, questions and analysis are unchanged.
+28. **Before the prediction the drawing marks only the broken function and your own guesses.** Neither the layout nor the camera reacts to the answer.
+29. **"Find it" questions show the whole map**, because the right island would be the answer.
+30. **The map on the start page is the real map of the demo**, saved as a file. A test compares it with a fresh analysis. The colouring there shows the idea, not progress.
+31. **Two open font packages** (Figtree and Bricolage Grotesque) are served locally and replace Barlow. No other package was added.
+32. **A project that is too small for questions says "no score"**, not 0%.
+33. **The app was not rebuilt in place at the end**, because an older OwnIt was still running from this folder. `start.cmd --rebuild` was tested in a fresh copy.

@@ -15,7 +15,7 @@ export function MapScreen({ params }: { params: URLSearchParams }) {
   const { summary, map, reload } = useProject();
   const refresh = useJob(reload);
   const chosen = params.get("node");
-  const [view, setView] = useState<MapView>({ opened: [], tests: false, services: true });
+  const [view, setView] = useState<MapView>({ opened: [], tests: false, services: true, list: true });
   const [filter, setFilter] = useState<State | "all">("all");
   const [list, setList] = useState(false);
   const show = useCallback((id: string | null) => go(link(summary.id, "map", id ? { node: id } : {})), [summary.id]);

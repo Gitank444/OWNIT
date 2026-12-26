@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { post, projectUrl, query, useData, type LinkInfo, type NodeDetail } from "../lib/api";
 import { useProject } from "../lib/project";
 import { link } from "../lib/router";
@@ -36,8 +36,11 @@ function Links({ title, items, side, choose, empty }: { title: string; items: Li
   );
 }
 
+const FEW = 8;
+
 export function NodePanel({ id, choose, close }: { id: string; choose: (id: string) => void; close: () => void }) {
   const { summary, map } = useProject();
+  const [all, setAll] = useState(false);
   const { data, error, reload } = useData<NodeDetail>(projectUrl(summary.id, `/node${query({ id })}`));
   useEffect(() => { void post(projectUrl(summary.id, "/seen"), { node: id }).catch(() => undefined); }, [summary.id, id]);
   if (error) return <div className="p-4"><Problem text={error} retry={reload}><button className="btn btn-small" onClick={close}>Close</button></Problem></div>;
@@ -70,9 +73,10 @@ export function NodePanel({ id, choose, close }: { id: string; choose: (id: stri
       )}
       {data.kind === "file" && map.items(data.id).length > 0 && (
         <section data-hue={map.hueOf(data.id)}><h3>Its functions</h3>
-          <ul className="mt-2 space-y-1.5">{map.items(data.id).map((n) => (
+          <ul className="mt-2 space-y-1.5">{map.items(data.id).slice(0, all ? undefined : FEW).map((n) => (
             <li key={n.id}><button className="flex w-full items-center gap-2.5 rounded-box border-[1.5px] border-full bg-tint px-3 py-1.5 text-left font-semibold hover:outline-2 hover:outline-ink" aria-label={n.core ? `${n.name}, ${STATE_NAMES[n.state]}` : n.name} onClick={() => choose(n.id)}>
-              {n.core && <StateMark state={n.state} size={16} />}<span className="min-w-0 break-all">{n.name}</span></button></li>))}</ul></section>
+              {n.core && <StateMark state={n.state} size={16} />}<span className="min-w-0 break-all">{n.name}</span></button></li>))}</ul>
+          {map.items(data.id).length > FEW && !all && <button className="btn btn-small mt-2" onClick={() => setAll(true)}>Show all {map.items(data.id).length}</button>}</section>
       )}
       {data.kind === "endpoint" && <a className="btn btn-go btn-small" href={link(summary.id, "flow", { entry: data.id })}>Watch this request</a>}
       {data.code && data.code.lines.length > 0 && <Code block={data.code} className="max-h-80" />}

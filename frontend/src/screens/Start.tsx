@@ -58,7 +58,7 @@ export function Start() {
   const busy = job !== null;
   const hero = useMemo(() => {
     const map = new ProjectMap(demo as MapData);
-    return chart(map, { ...PLAIN, need: map.files.filter((f) => !map.hollow(f)).map((f) => f.id) }, { width: 800, height: 750 });
+    return chart(map, { ...PLAIN, need: map.files.filter((f) => !map.hollow(f)).map((f) => f.id) }, { width: 640, height: 600 });
   }, []);
   const submit = (event: FormEvent) => {
     event.preventDefault();

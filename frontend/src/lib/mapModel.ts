@@ -12,7 +12,7 @@ export interface Link { from: string; to: string; certain: boolean; count: numbe
 export interface Drawing { islands: Island[]; services: Province[]; home: Map<string, string>; links: Link[] }
 
 /** `need`: files that must be drawn. `keep`: folders that must at least be an island of their own. */
-export interface MapView { opened: string[]; tests: boolean; services: boolean; need?: string[]; keep?: string[] }
+export interface MapView { opened: string[]; tests: boolean; services: boolean; list?: boolean; need?: string[]; keep?: string[] }
 /** How much may be shown before text gets too small. The layout tries richer detail first. */
 export interface Detail { files: number; folders: number }
 
@@ -80,11 +80,11 @@ export class ProjectMap {
     return this.land(id)?.hue ?? "none";
   }
 
-  /** Functions of a file, most important first. */
+  /** Functions of a file: those that count first, then the most important ones. */
   items(file: string): MapNode[] {
     return (this.inFile.get(file) ?? [])
       .filter((n) => n.kind === "function" || n.kind === "graph")
-      .sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0) || a.line - b.line);
+      .sort((a, b) => Number(b.core ?? false) - Number(a.core ?? false) || (b.weight ?? 0) - (a.weight ?? 0) || a.line - b.line);
   }
 
   states(file: string): State[] {
@@ -149,7 +149,7 @@ export class ProjectMap {
     if (hidden.length > 0) {
       hidden.forEach((l) => l.files.forEach((f) => own(f.id, "rest:folders")));
       islands.push({ id: "rest:folders", name: many(hidden.length, "more folder"), hue: "none", folded: true, owned: 0, core: 0, provinces: [{
-        id: "rest:folders", label: many(hidden.length, "more folder"), kind: "rest", state: "unknown", counted: false, sub: "Show them in the list", title: "Show all folders in the list", hue: "none", owned: 0, core: 0,
+        id: "rest:folders", label: many(hidden.length, "more folder"), kind: "rest", state: "unknown", counted: false, sub: view.list ? "Show them in the list" : "Not drawn here", title: view.list ? "Show all folders in the list" : "Folders that are not drawn here", hue: "none", owned: 0, core: 0,
       }] });
     }
     const services = (view.services ? this.data.nodes.filter((n) => n.kind === "package" && n.service).slice(0, 5) : []).map((s): Province => {

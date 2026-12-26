@@ -130,6 +130,7 @@
 .province-sub { display: block; font-size: 13px; font-weight: 550; line-height: 1.3; color: var(--muted); white-space: nowrap; }
 button.province:hover, .province[data-tie] { box-shadow: 0 0 0 2px var(--ink); }
 .province[data-chosen], button.province:focus-visible { outline: 3.5px solid var(--ink); outline-offset: 2px; border-radius: 9px; }
+.province[data-open] { outline-width: 1.4px; outline-offset: 1px; box-shadow: none !important; border-width: 1.2px; }
 .flood { position: absolute; inset: -1px; background: var(--c); transform-origin: left; }
 .stamp { position: relative; display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-left: auto; border-radius: 50%; background: var(--on); color: var(--c); }
 /* The strongest moment: colour floods in, the check lands. Once, and under a second. */
@@ -139,9 +140,10 @@ button.province:hover, .province[data-tie] { box-shadow: 0 0 0 2px var(--ink); }
 @keyframes flood { from { transform: scaleX(0); } }
 @keyframes land { from { transform: scale(0); } }
 
-.mark { position: absolute; inset: 0; display: flex; align-items: center; gap: .6rem; padding: 0 .9rem; animation: pop .3s both; }
+.mark { position: absolute; inset: 0; display: flex; align-items: center; gap: .45rem; padding: 0 .6rem; animation: pop .3s both; }
 .province .mark .province-sub { color: inherit; }
 .mark .province-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.18; }
+.mark-step { display: grid; place-items: center; flex: none; min-width: 1.4rem; height: 1.4rem; margin-left: auto; padding: 0 .25rem; border-radius: 99px; background: var(--on); color: var(--fail); font-size: 13px; font-weight: 800; }
 .mark[data-tone="fail"], .mark[data-tone="target"] { background: var(--fail); color: var(--on); }
 .mark[data-tone="may"] { background: var(--fail-soft); color: var(--ink); border: 2.5px dashed var(--fail); border-radius: 8px; }
 .mark[data-tone="may"] > svg { color: var(--fail); }
@@ -162,12 +164,12 @@ button.province:hover, .province[data-tie] { box-shadow: 0 0 0 2px var(--ink); }
 .traveller { fill: var(--ink); stroke: var(--card); stroke-width: 3; animation: travel .7s ease-in-out both; }
 @keyframes run { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes show { from { opacity: 0; } }
-@keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@keyframes travel { from { offset-distance: 0%; opacity: 1; } 85% { opacity: 1; } to { offset-distance: 100%; opacity: 0; } }
 .ink { transform-box: fill-box; transform-origin: left; animation: flood .5s cubic-bezier(.3,.8,.4,1) both; }
 .ink-text { animation: show .25s both; }
 
 /* Functions inside a file, seen after zooming in. */
-.streets { position: absolute; inset: 0 auto auto 0; padding: 6px 8px; transform-origin: top left; animation: show .25s both; pointer-events: none; }
+.streets { position: absolute; inset: 0 auto auto 0; padding: 14px 16px; transform-origin: top left; animation: show .25s both; pointer-events: none; }
 .streets > p { height: 24px; line-height: 22px; }
 .street { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 9px; min-width: 0; border: 1.6px solid var(--c); border-radius: 7px;
   background: var(--card); color: var(--ink); font-size: 14px; font-weight: 600; pointer-events: all; }
@@ -197,3 +199,14 @@ button.province:hover, .province[data-tie] { box-shadow: 0 0 0 2px var(--ink); }
 .cheer-stamp { animation: land .45s .15s cubic-bezier(.2,1.8,.4,1) both; }
 @keyframes cheer { from { opacity: 0; transform: translateY(10px); } }
 .trail-stop { animation: cheer .35s both; }
+
+/* A long function name must never make a phone page wider than the screen. */
+fieldset { min-width: 0; }
+@media (max-width: 767px) { main, main .break-words { overflow-wrap: anywhere; } }
+
+@media print {
+  li, article { break-inside: avoid; }
+  * { print-color-adjust: exact; }
+  .still { height: var(--paper-height) !important; }
+  .still > div { left: calc((100% - var(--paper-width)) / 2) !important; transform: scale(var(--paper)) !important; }
+}

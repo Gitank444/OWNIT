@@ -13,12 +13,24 @@ Read this first when resuming. The full brief is the user's request (OwnIt v1); 
 - [x] 9 Mentor and interview. Tested with a fake provider and a fake SDK client only; no billed call was ever made
 - [x] 10 Hardening, docs, fresh-clone check, final review
 
+## UI redesign (branch `ui-redesign`, brief: OWNIT_UI_PROMPT.md)
+- [x] 1 Tokens, fonts, icons, header, states (`styles.css`, `lib/palette.ts`, `components/ui.tsx`, `Icon.tsx`)
+- [x] 2 Atlas map (`lib/mapModel.ts` what is drawn, `lib/atlas.ts` where, `lib/routes.ts` lines, `components/Atlas.tsx`)
+- [x] 3 Break it and Watch a request on the map (`lib/chapters.ts` splits long requests)
+- [x] 4 Practice with the "Owned" moment and a real end screen
+- [x] 5 Start, Learn, Interview, Report
+- [x] 6 Phone, 1024 px, empty and error states, dark theme
+- [x] 7 Full check, pictures in `docs/screens`, UI_MORNING.md
+
+Steps 1 to 6 depend on each other and were committed together, not one by one.
+Pictures of all screens: `node e2e/shots.mjs <address> <folder> [filter] [sizes] [project id]` in `frontend`.
+
 ## Next step
-v1 is complete. See MORNING.md for what is weak, and README.md for ideas after v1.
+The redesign is complete. See UI_MORNING.md. v1 is complete. See MORNING.md for what is weak, and README.md for ideas after v1.
 
 ## Last full check (26 December 2026)
-291 fast backend tests, 3 slow tests, 13 frontend tests, 10 browser tests, types and lint. The slow tests ran before the
-last changes, which did not touch the engine. A fresh clone in a folder with a space was installed with `start.cmd` and
+After the redesign: 294 fast backend tests, 3 slow tests, 30 frontend tests, 17 browser tests, types and lint, all passed.
+A fresh clone in a folder with a space was installed with `start.cmd` and
 served the demo. `dev.cmd` was tried on port 8392.
 
 ## Commands
