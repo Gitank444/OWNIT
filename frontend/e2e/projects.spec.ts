@@ -54,7 +54,7 @@ test("progress stays for unchanged code and starts again for changed code", asyn
   const id = page.url().match(/#\/p\/(\w+)/)![1]!;
   for (const [name, endpoint] of [["load_items", "GET /items"], ["count_visits", "GET /visits"]]) {
     await page.goto(`/#/p/${id}/break?target=${encodeURIComponent(`main.py::${name}`)}`);
-    await page.getByLabel(endpoint!).check();
+    await page.getByRole("checkbox", { name: endpoint! }).check();
     await page.getByRole("button", { name: "Break it" }).click();
     await expect(page.getByRole("heading", { name: "Exactly right." })).toBeVisible();
   }

@@ -40,7 +40,7 @@ test("nothing is wider than the window at 1024 and 390 px", async ({ page }) => 
 test("break it works with the keyboard only", async ({ page }) => {
   const id = await openDemo(page);
   await page.goto(`/#/p/${id}/break?target=${target}`);
-  const box = page.getByLabel("POST /ask");
+  const box = page.getByRole("checkbox", { name: "POST /ask" });
   await expect(box).toBeVisible();
   for (let i = 0; i < 60 && !(await box.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("Tab");
   await page.keyboard.press("Space");

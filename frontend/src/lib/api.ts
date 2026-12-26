@@ -11,6 +11,8 @@ export interface MapData { nodes: MapNode[]; edges: MapEdge[] }
 export interface Ownership {
   score: number; owned_weight: number; total_weight: number; core: number; counts: Record<State, number>;
 }
+/** A start point, with the length of its way and how many files it visits. */
+export interface Entry extends Brief { steps: number; stops: number }
 export interface Summary {
   id: string; name: string; kind: string; source: string;
   counts: Record<"files" | "functions" | "classes" | "endpoints" | "packages" | "graphs", number>;
@@ -18,7 +20,7 @@ export interface Summary {
   errors: { file: string; line: number; message: string }[];
   secrets: { file: string; line: number; kind: string }[];
   not_analysed: { language: string; files: number }[];
-  entries: Brief[]; ownership: Ownership; next: { screen: string; title: string; why: string }; answered: number;
+  entries: Entry[]; watch: string | null; ownership: Ownership; next: { screen: string; title: string; why: string }; answered: number;
 }
 export interface SavedProject { id: string; name: string; kind: string; source: string; updated: number }
 export interface Job {
@@ -58,7 +60,7 @@ export interface Verdict {
 export interface BreakResult extends Verdict {
   counts: boolean; impact: { scenario: Scenario; target: Brief; affected: Affected[]; open: string[] };
 }
-export interface BreakTargets { targets: (Brief & { scenarios: Scenario[] })[]; options: Brief[] }
+export interface BreakTargets { targets: (Brief & { scenarios: Scenario[]; dependents: number })[]; options: Brief[] }
 
 export class ApiError extends Error {
   constructor(readonly code: string, message: string) {

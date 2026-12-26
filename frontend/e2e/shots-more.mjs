@@ -9,7 +9,7 @@ export const more = ({ home, wait }) => ({
   learn: async (p) => { await p.goto(`${home}/learn?concept=langgraph`); await wait(p); },
   "learn-low": async (p) => { await p.goto(`${home}/learn?concept=vector_search`); await p.getByRole("button", { name: "Show the points" }).first().click(); await wait(p); },
   report: async (p) => { await p.goto(`${home}/report`); await wait(p); },
-  "report-low": async (p) => { await p.goto(`${home}/report`); await p.getByRole("heading", { name: "Do you need this?" }).scrollIntoViewIfNeeded(); await wait(p); },
+  "report-low": async (p) => { await p.goto(`${home}/report`); await p.getByRole("heading", { name: "Choices you may have to defend" }).scrollIntoViewIfNeeded(); await wait(p); },
   "interview-start": async (p) => { await p.goto(`${home}/interview`); await wait(p); },
   "interview-check": async (p) => { await interview(p, home, wait, /^Start (the interview|a new one)/); await p.getByRole("button", { name: /strong answer contains/ }).click(); await wait(p); },
   "ai-interview": async (p) => {

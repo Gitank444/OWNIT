@@ -1,107 +1,199 @@
 @import "tailwindcss";
-@import "@fontsource/barlow/latin-400.css";
-@import "@fontsource/barlow/latin-500.css";
-@import "@fontsource/barlow/latin-600.css";
-@import "@fontsource/barlow-semi-condensed/latin-600.css";
-@import "@fontsource/barlow-semi-condensed/latin-700.css";
+@import "@fontsource-variable/figtree/wght.css";
+@import "@fontsource-variable/bricolage-grotesque/wght.css";
 @import "@fontsource/ibm-plex-mono/latin-400.css";
 @import "@fontsource/ibm-plex-mono/latin-600.css";
 @import "@xyflow/react/dist/base.css";
 
-/* A survey sheet: pale green-grey paper, blue-black ink, and few colours that each mean one thing. */
+/* The atlas. Island colours say where; red says it fails; yellow is the one next action. See lib/palette.test.ts for contrast. */
 :root {
-  --paper: #e9eeea; --sheet: #f8faf7; --line: #c3cec7; --pencil: #56645d; --ink: #14242a;
-  --water: #0b5a78; --water-soft: #d8e8ed; --land: #1f6446; --land-soft: #d3e6da; --ochre: #7d5200;
-  --ochre-soft: #f3e4c3; --flare: #b3290f; --flare-soft: #f9dcd3; --ai: #87295f; --ai-soft: #f5dfea;
-  --grid: #cfd9d2; color-scheme: light;
+  --sea: #cbe7f5; --shallow: #ddf1fa; --shore: #f3fbfe; --wave: #a9d4e8;
+  --card: #ffffff; --ink: #15203b; --muted: #51607f; --rule: #d5deec; --edge: #7483a3;
+  --go: #ffc629; --go-ink: #15203b; --go-button: #15203b; --go-button-ink: #ffffff;
+  --fail: #d7263d; --fail-soft: #ffe1e4; --quiet: #edf1f7; --quiet-line: #a9b4c8; --on: #ffffff;
+  --teal: #0b7f78; --teal-t: #cdf1eb; --blue: #2563d9; --blue-t: #dce7ff; --orange: #b8500b; --orange-t: #ffe3cc;
+  --violet: #6d4ae0; --violet-t: #e8e1ff; --pink: #c2357a; --pink-t: #ffddeb; --moss: #5b7413; --moss-t: #e8f2c4;
+  color-scheme: light;
 }
 [data-theme="dark"] {
-  --paper: #0f191b; --sheet: #172427; --line: #33464a; --pencil: #9db0aa; --ink: #e6eee9;
-  --water: #7cc6de; --water-soft: #17394a; --land: #7fd0a5; --land-soft: #1b4433; --ochre: #e6b65a;
-  --ochre-soft: #463612; --flare: #ff8a6c; --flare-soft: #54231a; --ai: #ec9cc6; --ai-soft: #482037;
-  --grid: #243539; color-scheme: dark;
+  --sea: #0b1b38; --shallow: #10264b; --shore: #17335f; --wave: #1b3a68;
+  --card: #13213f; --ink: #eef3ff; --muted: #a9b7d6; --rule: #2a3c63; --edge: #7488b3;
+  --fail: #ff7c88; --fail-soft: #5a1c2b; --quiet: #1d2b4a; --quiet-line: #52648c; --on: #0c1730;
+  --teal: #4fd6c6; --teal-t: #12433f; --blue: #7fa8ff; --blue-t: #1d3260; --orange: #ffa866; --orange-t: #4e2e14;
+  --violet: #b39dff; --violet-t: #33285f; --pink: #ff8fbe; --pink-t: #51223b; --moss: #bedb5a; --moss-t: #36401a;
+  color-scheme: dark;
 }
+/* Everything inside gets the colour of its island. */
+[data-hue="none"] { --c: var(--quiet-line); --t: var(--quiet); }
+[data-hue="teal"] { --c: var(--teal); --t: var(--teal-t); }
+[data-hue="blue"] { --c: var(--blue); --t: var(--blue-t); }
+[data-hue="orange"] { --c: var(--orange); --t: var(--orange-t); }
+[data-hue="violet"] { --c: var(--violet); --t: var(--violet-t); }
+[data-hue="pink"] { --c: var(--pink); --t: var(--pink-t); }
+[data-hue="moss"] { --c: var(--moss); --t: var(--moss-t); }
+
 @theme inline {
-  --color-paper: var(--paper); --color-sheet: var(--sheet); --color-line: var(--line);
-  --color-pencil: var(--pencil); --color-ink: var(--ink); --color-water: var(--water);
-  --color-water-soft: var(--water-soft); --color-land: var(--land); --color-land-soft: var(--land-soft);
-  --color-ochre: var(--ochre); --color-ochre-soft: var(--ochre-soft); --color-flare: var(--flare);
-  --color-flare-soft: var(--flare-soft); --color-ai: var(--ai); --color-ai-soft: var(--ai-soft);
-  --font-sans: "Barlow", "Segoe UI", sans-serif;
-  --font-head: "Barlow Semi Condensed", "Barlow", "Segoe UI", sans-serif;
+  --color-*: initial;
+  --color-transparent: transparent; --color-current: currentColor;
+  --color-sea: var(--sea); --color-shallow: var(--shallow); --color-card: var(--card); --color-ink: var(--ink);
+  --color-muted: var(--muted); --color-rule: var(--rule); --color-edge: var(--edge); --color-go: var(--go); --color-go-ink: var(--go-ink);
+  --color-fail: var(--fail); --color-fail-soft: var(--fail-soft); --color-quiet: var(--quiet); --color-quiet-line: var(--quiet-line);
+  --color-on: var(--on); --color-full: var(--c); --color-tint: var(--t);
+  --font-sans: "Figtree Variable", "Segoe UI", sans-serif;
+  --font-head: "Bricolage Grotesque Variable", "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", Consolas, monospace;
+  --text-tiny: 0.8125rem; --text-small: 0.9rem; --text-lead: 1.125rem; --text-title: 1.4rem; --text-big: 2rem; --text-hero: clamp(2.3rem, 4.6vw, 3.7rem);
+  --radius-box: 9px; --radius-panel: 14px;
 }
 
 @layer base {
-  html { background: var(--paper); color: var(--ink); font-family: var(--font-sans); line-height: 1.5; }
+  html { background: var(--card); color: var(--ink); font-family: var(--font-sans); font-weight: 480; line-height: 1.5; }
   body { min-height: 100vh; }
-  h1, h2, h3 { font-family: var(--font-head); font-weight: 700; line-height: 1.15; text-wrap: balance; }
-  h1 { font-size: 1.9rem; } h2 { font-size: 1.3rem; } h3 { font-size: 1.08rem; font-weight: 600; }
+  h1, h2, h3 { font-family: var(--font-head); font-weight: 750; line-height: 1.12; letter-spacing: -0.01em; text-wrap: balance; }
+  h1 { font-size: var(--text-big); } h2 { font-size: 1.25rem; } h3 { font-size: 1.06rem; }
   p { text-wrap: pretty; }
-  a { color: var(--water); }
+  a { color: inherit; text-underline-offset: 3px; }
   button { cursor: pointer; } button:disabled { cursor: not-allowed; }
   code { font-family: var(--font-mono); font-size: 0.9em; overflow-wrap: anywhere; }
-  :focus-visible { outline: 3px solid var(--water); outline-offset: 2px; }
-  h1:focus { outline: none; }
+  summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+  h1:focus, h2:focus { outline: none; }
 }
 
 @layer components {
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.5rem;
-    padding: .4rem 1rem; border: 1.5px solid var(--ink); background: var(--sheet); color: var(--ink);
-    font-weight: 600; text-decoration: none; }
-  .btn:hover:not(:disabled) { background: var(--water-soft); }
-  .btn:disabled { opacity: .55; }
-  .btn-main { background: var(--ink); color: var(--sheet); }
-  .btn-main:hover:not(:disabled) { background: var(--water); border-color: var(--water); }
-  .btn-quiet { border-color: transparent; background: transparent; color: var(--water); padding-inline: .5rem; }
-  .btn-small { min-height: 2rem; padding: .15rem .6rem; font-size: .9rem; }
-  .btn[aria-pressed="true"], .btn[aria-pressed="true"]:hover:not(:disabled) { background: var(--ink); color: var(--sheet); }
-  .field { width: 100%; min-height: 2.6rem; padding: .4rem .75rem; border: 1.5px solid var(--pencil);
-    background: var(--sheet); color: var(--ink); }
-  .sheet { background: var(--sheet); border: 1px solid var(--line); }
-  .codebox { font-family: var(--font-mono); font-size: .82rem; line-height: 1.6; overflow: auto; background: var(--sheet);
-    border: 1px solid var(--line); tab-size: 4; }
-  .codeline { display: flex; white-space: pre; min-width: max-content; padding-right: 1rem; }
-  .codeline > span:first-child { flex: none; width: 3.2rem; padding-right: .8rem; text-align: right; color: var(--pencil);
-    user-select: none; border-right: 1px solid var(--line); margin-right: .7rem; }
-  .codeline[data-hot="true"] { background: var(--ochre-soft); box-shadow: inset 4px 0 0 var(--ochre); }
-  .pick { display: flex; align-items: flex-start; gap: .7rem; width: 100%; padding: .6rem .8rem; text-align: left;
-    border: 1.5px solid var(--line); background: var(--sheet); }
-  .pick:hover { border-color: var(--pencil); }
-  .pick:has(input:checked) { border-color: var(--ink); background: var(--water-soft); }
-  .pick:has(input:focus-visible) { outline: 3px solid var(--water); outline-offset: 2px; }
-  .pick input { margin-top: .3rem; accent-color: var(--water); flex: none; width: 1rem; height: 1rem; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.6rem; padding: .4rem 1.05rem;
+    border: 1.5px solid var(--edge); border-radius: var(--radius-box); background: var(--card); color: var(--ink); font-weight: 650;
+    text-decoration: none; transition: background-color .15s, border-color .15s; }
+  .btn:hover:not(:disabled) { background: var(--quiet); border-color: var(--ink); }
+  .btn:disabled { color: var(--muted); border-style: dashed; }
+  .btn-go { background: var(--go); border-color: var(--go); color: var(--go-ink); }
+  .btn-go:hover:not(:disabled) { background: color-mix(in srgb, var(--go) 82%, white); border-color: var(--go-ink); }
+  .btn-go:disabled { background: var(--quiet); border-color: var(--quiet-line); }
+  .btn-quiet { border-color: transparent; background: transparent; padding-inline: .6rem; }
+  .btn-small { min-height: 2.15rem; padding: .15rem .75rem; font-size: var(--text-small); }
+  .btn[aria-pressed="true"], .btn[aria-pressed="true"]:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: var(--card); }
+  .field { width: 100%; min-height: 2.75rem; padding: .4rem .85rem; border: 1.5px solid var(--edge); border-radius: var(--radius-box);
+    background: var(--card); color: var(--ink); }
+  .field::placeholder { color: var(--muted); opacity: 1; }
+  .panel { background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius-panel); }
+  .note { display: flex; gap: .7rem; padding: .7rem .9rem; border-radius: var(--radius-box); background: var(--quiet); }
+  /* The one next action on a screen. */
+  .next { background: var(--go); color: var(--go-ink); padding: 1.1rem 1.2rem; border-radius: var(--radius-panel); }
+  .next h1, .next h2 { font-size: 1.45rem; }
+  .next .btn { margin-top: .9rem; background: var(--go-button); border-color: var(--go-button); color: var(--go-button-ink); }
+  .next .btn:hover { background: color-mix(in srgb, var(--go-button) 86%, white); }
+  .next :focus-visible { outline-color: var(--go-ink); }
+  .codebox { font-family: var(--font-mono); font-size: .8125rem; line-height: 1.6; overflow: auto; background: var(--card);
+    border: 1px solid var(--rule); border-radius: var(--radius-box); }
+  .codeline { display: grid; grid-template-columns: 3rem minmax(0, 1fr); padding-right: .6rem; }
+  .codeline > span:first-child { padding-right: .8rem; text-align: right; color: var(--muted); user-select: none; }
+  /* Long lines wrap and stay indented under their own start. */
+  .codeline > span:last-child { white-space: pre-wrap; overflow-wrap: anywhere; padding-left: calc(var(--in) * 1ch + 1.5ch); text-indent: calc(var(--in) * -1ch - 1.5ch); }
+  .codeline[data-hot="true"] { background: var(--quiet); box-shadow: inset 5px 0 0 var(--ink); font-weight: 600; }
+  .codeline[data-hot="true"] > span:first-child { color: var(--ink); }
+  .pick { position: relative; display: flex; align-items: flex-start; gap: .8rem; width: 100%; padding: .75rem .95rem; text-align: left;
+    border: 1.5px solid var(--quiet-line); border-radius: var(--radius-box); background: var(--card); }
+  .pick:hover { border-color: var(--ink); }
+  .pick:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--quiet); }
+  .pick:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .pick input { margin-top: .25rem; accent-color: var(--ink); flex: none; width: 1.05rem; height: 1.05rem; }
+  .stripes { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--c) 42%, var(--t)) 0 4.5px, var(--t) 4.5px 11px); }
 }
-
-/* Plots on the map. The drawing gets more complete as ownership is proven. */
-.plot { width: 100%; height: 100%; display: flex; align-items: center; gap: .45rem; padding: 0 .6rem; text-align: left;
-  background: var(--paper); border: 1px solid var(--line); color: var(--pencil); font-size: 13px; }
-.plot .plot-name { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.plot:hover, .plot[data-chosen="true"] { outline: 2px solid var(--water); outline-offset: 1px; }
-.plot[data-state="seen"] { border-color: var(--pencil); background: var(--sheet); }
-.plot[data-state="practised"] { border: 1.5px solid var(--ochre); color: var(--ink);
-  background: repeating-linear-gradient(135deg, var(--ochre-soft) 0 3px, var(--sheet) 3px 9px); }
-.plot[data-state="owned"] { border: 2.5px solid var(--land); color: var(--ink); background: var(--land-soft); font-weight: 600; }
-.plot[data-dim="true"] { opacity: .35; }
-.plot[data-tone="target"], .plot[data-tone="will"] { border: 2.5px solid var(--flare); background: var(--flare-soft); color: var(--ink); opacity: 1; }
-.plot[data-tone="may"] { border: 2.5px dashed var(--flare); background: var(--sheet); color: var(--ink); opacity: 1; }
-.plot[data-tone="safe"] { border: 1.5px solid var(--land); background: var(--sheet); color: var(--ink); }
-.plot[data-tone="now"] { border: 3px solid var(--water); background: var(--water-soft); color: var(--ink); opacity: 1; }
-.plot[data-tone="past"] { border: 1.5px solid var(--water); background: var(--sheet); color: var(--ink); }
-.plot, .parcel-name { pointer-events: all; } /* React Flow switches this off for nodes that cannot be selected */
-.plot, .parcel { transition: background-color .35s, border-color .35s, opacity .35s; }
-.parcel { width: 100%; height: 100%; border: 1px solid var(--line); background: color-mix(in srgb, var(--sheet) 55%, transparent); }
-.parcel[data-level="folder"] { border: 1px solid var(--pencil); background: transparent; }
-.parcel-name { display: flex; align-items: center; gap: .4rem; width: 100%; height: 26px; padding: 0 .5rem; text-align: left;
-  font-family: var(--font-mono); font-size: 11.5px; color: var(--pencil); white-space: nowrap; overflow: hidden; }
-.react-flow { --xy-edge-stroke: var(--pencil); background: transparent !important; --xy-background-color: transparent; }
-.react-flow__background { background: transparent !important; }
-.react-flow__handle { opacity: 0; pointer-events: none; min-width: 1px; min-height: 1px; width: 1px; height: 1px; border: 0; }
-.react-flow__attribution { background: transparent; color: var(--pencil); font-size: 10px; }
-.react-flow__attribution a { color: var(--pencil); }
-.react-flow__controls { box-shadow: none; border: 1px solid var(--line); }
-.react-flow__controls-button { background: var(--sheet); border: 0; border-bottom: 1px solid var(--line); color: var(--ink); fill: currentColor; width: 30px; height: 30px; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: .01s !important; animation-delay: 0s !important; scroll-behavior: auto !important; }
 }
+
+/* Provinces: the files on an island. */
+.province { position: relative; display: flex; align-items: center; width: 100%; height: 100%; padding: 0 .95rem; overflow: hidden; text-align: left;
+  border: 1.4px solid var(--c); border-radius: 9px; background: transparent; color: var(--ink); pointer-events: all; }
+.province[data-state="unknown"] { border: 2.2px dashed var(--c); background: var(--card); }
+.province[data-state="seen"] { border: 2.2px solid var(--c); background: var(--card); }
+.province[data-state="practised"] { border: 2.2px solid var(--c);
+  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--c) 42%, var(--t)) 0 4.5px, var(--t) 4.5px 11px); }
+.province[data-state="practised"] .province-text { margin-left: -.35rem; padding: .3rem .6rem; border-radius: 6px; background: var(--card); }
+.province[data-state="owned"] { border: 2.2px solid var(--c); color: var(--on); }
+.province[data-state="owned"] .province-sub { color: var(--on); }
+.province[data-plain] { border: 1.4px solid var(--c); background: var(--card); color: var(--ink); }
+.province[data-plain][data-state="none"] { background: transparent; }
+.province[data-plain] .province-text { margin-left: 0; padding: 0; background: none; }
+.province[data-plain] .province-sub { color: var(--muted); }
+.province[data-kind="rest"] { border-style: dashed; font-weight: 600; }
+.province[data-kind="folder"], .province[data-kind="folder"][data-plain], .province[data-kind="rest"][data-hue="none"] { border: 0; background: transparent; justify-content: center; }
+.province[data-kind="folder"] .province-name { font-family: var(--font-head); font-weight: 800; font-size: 17px; }
+.province[data-kind="folder"] .stamp { margin-left: .7rem; }
+.province[data-kind="folder"] .province-text { background: none; margin: 0; padding: 0; }
+.province[data-kind="folder"][data-state="practised"]:not([data-plain]) { box-shadow: inset 0 -9px 0 color-mix(in srgb, var(--c) 45%, var(--t)); border-radius: 12px; }
+.province[data-kind="service"] { border: 1.6px dashed var(--edge); border-radius: 99px; background: var(--card); }
+.province-text { position: relative; display: flex; align-items: center; gap: .6rem; min-width: 0; max-width: 100%; }
+.province-name { display: block; font-size: 15.5px; font-weight: 650; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.province-sub { display: block; font-size: 13px; font-weight: 550; line-height: 1.3; color: var(--muted); white-space: nowrap; }
+button.province:hover, .province[data-tie] { box-shadow: 0 0 0 2px var(--ink); }
+.province[data-chosen], button.province:focus-visible { outline: 3.5px solid var(--ink); outline-offset: 2px; border-radius: 9px; }
+.flood { position: absolute; inset: -1px; background: var(--c); transform-origin: left; }
+.stamp { position: relative; display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-left: auto; border-radius: 50%; background: var(--on); color: var(--c); }
+/* The strongest moment: colour floods in, the check lands. Once, and under a second. */
+.province[data-fresh] { background: var(--card); }
+.province[data-fresh] .flood { animation: flood .55s cubic-bezier(.3,.8,.4,1) both; }
+.province[data-fresh] .stamp { animation: land .32s .5s cubic-bezier(.2,1.7,.5,1) both; }
+@keyframes flood { from { transform: scaleX(0); } }
+@keyframes land { from { transform: scale(0); } }
+
+.mark { position: absolute; inset: 0; display: flex; align-items: center; gap: .6rem; padding: 0 .9rem; animation: pop .3s both; }
+.province .mark .province-sub { color: inherit; }
+.mark .province-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.18; }
+.mark[data-tone="fail"], .mark[data-tone="target"] { background: var(--fail); color: var(--on); }
+.mark[data-tone="may"] { background: var(--fail-soft); color: var(--ink); border: 2.5px dashed var(--fail); border-radius: 8px; }
+.mark[data-tone="may"] > svg { color: var(--fail); }
+.mark[data-tone="said"] { background: var(--card); color: var(--ink); border: 3px solid var(--ink); border-radius: 8px; }
+.mark[data-tone="now"] { background: var(--c); color: var(--on); }
+.mark[data-tone="trail"] { background: var(--card); color: var(--ink); border: 3px solid var(--c); border-radius: 8px; }
+.province[data-mark="now"] { outline: 3.5px solid var(--ink); outline-offset: 2px; }
+@keyframes pop { from { opacity: 0; transform: scale(.72); } }
+
+.way { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.way-edge { fill: none; stroke: var(--card); stroke-width: 7; stroke-linejoin: round; opacity: .85; }
+.way[data-look="unsure"] { stroke-dasharray: 7 7; }
+.way[data-look="trail"] { stroke-width: 4; }
+.way[data-look="fail"] { stroke: var(--fail); stroke-width: 7; stroke-dasharray: 1; animation: run .5s both; }
+.way[data-look="may"] { stroke: var(--fail); stroke-width: 5; stroke-dasharray: 10 9; animation: show .4s both; }
+.way-edge[data-look="fail"], .way-edge[data-look="may"] { stroke-width: 11; animation: show .3s both; }
+.way[data-look="walk"] { stroke-width: 5; stroke-dasharray: 1; animation: run .6s both; }
+.traveller { fill: var(--ink); stroke: var(--card); stroke-width: 3; animation: travel .7s ease-in-out both; }
+@keyframes run { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes show { from { opacity: 0; } }
+@keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+.ink { transform-box: fill-box; transform-origin: left; animation: flood .5s cubic-bezier(.3,.8,.4,1) both; }
+.ink-text { animation: show .25s both; }
+
+/* Functions inside a file, seen after zooming in. */
+.streets { position: absolute; inset: 0 auto auto 0; padding: 6px 8px; transform-origin: top left; animation: show .25s both; pointer-events: none; }
+.streets > p { height: 24px; line-height: 22px; }
+.street { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 9px; min-width: 0; border: 1.6px solid var(--c); border-radius: 7px;
+  background: var(--card); color: var(--ink); font-size: 14px; font-weight: 600; pointer-events: all; }
+.street[data-state="none"] { border-width: 1px; }
+.street[data-state="owned"] { background: var(--t); }
+.street:hover, .street[aria-pressed="true"], .street:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 0; }
+.province[data-state="owned"]:has(+ .streets) .flood { opacity: .35; }
+
+.react-flow { background: transparent !important; --xy-background-color: transparent; }
+.react-flow__attribution { background: transparent; color: var(--muted); font-size: 10px; }
+.react-flow__attribution a { color: var(--muted); }
+
+/* A start point you can tap: "I think this one fails". */
+.ticket { position: relative; display: flex; align-items: stretch; gap: .75rem; min-height: 2.9rem; overflow: hidden; cursor: pointer;
+  border: 1.6px solid var(--quiet-line); border-radius: var(--radius-box); background: var(--card); }
+.ticket > span { align-self: center; }
+.ticket input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ticket .ticket-end { align-self: stretch; display: grid; place-items: center; width: 4.3rem; flex: none; background: var(--t); border-right: 2px dashed var(--c); font-size: var(--text-tiny); font-weight: 750; }
+.ticket-say { display: inline-flex; align-items: center; gap: .3rem; padding-right: .9rem; font-size: var(--text-small); color: var(--muted); }
+.ticket:hover { border-color: var(--ink); }
+.ticket:has(input:checked) { border-color: var(--fail); box-shadow: inset 0 0 0 1.5px var(--fail); }
+.ticket:has(input:checked) .ticket-say { color: var(--fail); font-weight: 750; }
+.ticket[data-hue="none"]:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--quiet); }
+.ticket:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+.cheer { animation: cheer .4s both; }
+.cheer-stamp { animation: land .45s .15s cubic-bezier(.2,1.8,.4,1) both; }
+@keyframes cheer { from { opacity: 0; transform: translateY(10px); } }
+.trail-stop { animation: cheer .35s both; }

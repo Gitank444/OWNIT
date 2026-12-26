@@ -28,13 +28,13 @@ test("demo: map, watch, break, practice, and ownership moves only by proof", asy
   // Break it: the button waits for a prediction, a wrong one proves nothing, a right one does.
   await page.goto(`/#/p/${id}/break?target=${encodeURIComponent("app/rag/retriever.py::retrieve")}`);
   await expect(page.getByRole("button", { name: "Break it" })).toBeDisabled();
-  await page.getByLabel("POST /ask").check();
+  await page.getByRole("checkbox", { name: "POST /ask" }).check();
   await page.getByRole("button", { name: "Break it" }).click();
   await expect(page.getByRole("heading", { name: "You got 5 of 6 right." })).toBeVisible();
   await expect(page.getByText("you missed this")).toBeVisible();
   await page.getByRole("button", { name: "Try this one again" }).click();
-  await page.getByLabel("POST /ask").check();
-  await page.getByLabel("GET /search").check();
+  await page.getByRole("checkbox", { name: "POST /ask" }).check();
+  await page.getByRole("checkbox", { name: "GET /search" }).check();
   await page.getByRole("button", { name: "Break it" }).click();
   await expect(page.getByRole("heading", { name: "Exactly right." })).toBeVisible();
   await expect(page.getByText(/you saw this answer a moment ago/)).toBeVisible(); // repeating is no proof
@@ -46,8 +46,8 @@ test("demo: map, watch, break, practice, and ownership moves only by proof", asy
   }
   await page.goto(`/#/p/${id}/break`);
   await page.goto(`/#/p/${id}/break?target=${encodeURIComponent("app/rag/retriever.py::retrieve")}`);
-  await page.getByLabel("POST /ask").check();
-  await page.getByLabel("GET /search").check();
+  await page.getByRole("checkbox", { name: "POST /ask" }).check();
+  await page.getByRole("checkbox", { name: "GET /search" }).check();
   await page.getByRole("button", { name: "Break it" }).click();
   await expect(page.getByText(/moved from seen to practised/)).toBeVisible();
   expect(await score(request, id)).toBe(0); // one kind of proof is not enough
