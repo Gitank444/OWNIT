@@ -6,6 +6,7 @@ import math
 from dataclasses import dataclass
 
 from ownit.analyzer.model import Graph, Node
+from ownit.stop import checkpoint
 
 CORE_LIMIT = 25
 RUNS = {"calls", "handles", "depends", "next", "defines"}
@@ -50,10 +51,12 @@ def rank(graph: Graph) -> dict[str, Importance]:
     entries += [n.id for n in graph.of_kind("entry") if n.attrs.get("entry_type") == "startup"]
     reach: dict[str, int] = {}
     for entry in entries:
+        checkpoint()
         for ident in reachable(graph, entry):
             reach[ident] = reach.get(ident, 0) + 1
     found: dict[str, Importance] = {}
     for node in graph.of_kind("function"):
+        checkpoint()
         if node.attrs.get("test"):
             continue
         users: set[str] = set()

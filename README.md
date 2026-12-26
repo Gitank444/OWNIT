@@ -26,6 +26,9 @@ First thing to try: **Try the demo project**. Or paste a public GitHub link or t
 
 If the port is in use, choose another one: `set OWNIT_PORT=8400` (PowerShell: `$env:OWNIT_PORT=8400`).
 
+An analysis stops after 120 seconds, not counting the download. For a very large project, open one smaller folder, or allow
+more time with `OWNIT_ANALYSIS_SECONDS`.
+
 Your progress is in the `data` folder. Delete the folder to start from zero.
 
 ## The screens

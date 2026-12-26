@@ -18,7 +18,7 @@ export interface Summary {
   counts: Record<"files" | "functions" | "classes" | "endpoints" | "packages" | "graphs", number>;
   calls: Record<string, number>; notices: string[];
   errors: { file: string; line: number; message: string }[];
-  secrets: { file: string; line: number; kind: string }[];
+  secrets: { file: string; line: number; kind: string; test: boolean }[];
   not_analysed: { language: string; files: number }[];
   entries: Entry[]; watch: string | null; ownership: Ownership; next: { screen: string; title: string; why: string }; answered: number;
 }

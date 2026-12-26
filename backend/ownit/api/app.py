@@ -92,6 +92,13 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
             raise HTTPException(404, "This analysis is not running any more. Start it again.")
         return found
 
+    @app.post("/api/jobs/{ident}/cancel", status_code=202)
+    def cancel_job(ident: str) -> dict[str, Any]:
+        found = jobs.cancel(ident)
+        if found is None:
+            raise HTTPException(404, "This analysis is not running any more.")
+        return found
+
     @app.get("/api/projects/{ident}")
     def project_summary(project: Current) -> dict[str, Any]:
         return views.summary(project)

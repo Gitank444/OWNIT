@@ -18,6 +18,7 @@ from functools import cached_property
 from typing import Any, Literal
 
 from ownit.analyzer.model import Edge, Graph, Node
+from ownit.stop import checkpoint
 
 Scenario = Literal["crash", "delete", "signature"]
 Level = Literal["will", "may"]
@@ -298,6 +299,7 @@ class ImpactEngine:
         return not dunder or scenario == "crash" or (scenario == "signature" and name == "__init__")
 
     def run(self, scenario: Scenario, target_id: str) -> Impact:
+        checkpoint()
         target = self.graph.nodes[target_id]
         if not self.supports(scenario, target):
             raise ValueError(f"{scenario} is not supported for {target_id}")

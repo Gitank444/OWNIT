@@ -18,6 +18,7 @@ from typing import Any
 
 from ownit.config import Limits
 from ownit.secrets import mask_secrets
+from ownit.stop import Stopped, checkpoint
 
 
 class IngestError(Exception):
@@ -164,6 +165,11 @@ def clone(ref: RepoRef, target: Path, limits: Limits) -> str | None:
             deadline = time.monotonic() + limits.clone_timeout_s
             while process.poll() is None:
                 time.sleep(0.2)
+                try:
+                    checkpoint()
+                except Stopped:
+                    _stop(process)
+                    raise
                 if time.monotonic() > deadline:
                     _stop(process)
                     raise IngestError("timeout", "Downloading the repo took too long. Try a smaller repo.")
@@ -179,7 +185,7 @@ def clone(ref: RepoRef, target: Path, limits: Limits) -> str | None:
         return found.stdout.strip() or None
     except FileNotFoundError as error:
         raise IngestError("no_git", "Git is not installed, so links cannot be opened. Open a folder.") from error
-    except IngestError:
+    except (IngestError, Stopped):
         remove_tree(target)
         raise
     finally:
@@ -241,6 +247,7 @@ def _walk(root: Path, limits: Limits, notices: list[str]) -> list[tuple[str, Pat
     links = 0
     pending = [root]
     while pending:
+        checkpoint()
         folder = pending.pop()
         try:
             entries = sorted(os.scandir(folder), key=lambda entry: entry.name)
@@ -280,6 +287,7 @@ def read_folder(root: Path, name: str, limits: Limits) -> Snapshot:
         raise IngestError("empty", "This repo has no files to read.")
     python_seen = notebooks = 0
     for relative, path, size in entries:
+        checkpoint()
         base = path.name
         if is_env_file(base) or path.suffix.lower() in KEY_SUFFIXES or base.startswith("id_rsa"):
             snapshot.others.append(OtherFile(relative, "Private settings (not opened)", size))

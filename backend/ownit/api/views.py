@@ -8,6 +8,7 @@ from functools import lru_cache
 from typing import Any
 
 from ownit.analyzer.model import Edge, Node
+from ownit.analyzer.walk import is_test
 from ownit.impact import SCENARIOS, Impact
 from ownit.learn import Pack, Place, concepts_in, load_packs
 from ownit.project import Project
@@ -73,7 +74,7 @@ def summary(project: Project) -> dict[str, Any]:
                    "endpoints": kinds["endpoint"], "packages": kinds["package"], "graphs": kinds["graph"]},
         "calls": graph.call_counts, "notices": graph.notices,
         "errors": [{k: e[k] for k in ("file", "line", "message")} for e in graph.errors],
-        "secrets": graph.secrets,
+        "secrets": [{**s, "test": is_test(s["file"])} for s in graph.secrets],
         "not_analysed": [{"language": name, "files": count} for name, count in languages.most_common()],
         "entries": [{**node_brief(project, n), **sizes[n.id]} for n in project.graph.entry_points() if n.id in sizes],
         "watch": best_journey(sizes),

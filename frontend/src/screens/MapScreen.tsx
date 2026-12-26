@@ -54,7 +54,7 @@ export function MapScreen({ params }: { params: URLSearchParams }) {
   return (
     <div className="grid lg:h-full lg:grid-cols-[minmax(0,1fr)_21rem] xl:grid-cols-[minmax(0,1fr)_25rem]">
       <section aria-label="Your project" className="flex min-h-0 min-w-0 flex-col bg-sea max-lg:order-2">
-        {(refresh.job || refresh.error) && <div className="p-4 pb-0">{refresh.job ? <JobProgress job={refresh.job} /> : <Problem text={refresh.error!} />}</div>}
+        {(refresh.job || refresh.error) && <div className="p-4 pb-0">{refresh.job ? <JobProgress job={refresh.job} cancel={refresh.cancel} stopping={refresh.stopping} /> : <Problem text={refresh.error!} />}</div>}
         {list
           ? <><div className="flex flex-wrap items-center gap-2 px-4 pt-3 pb-1">{tools}</div><ListView map={map} view={view} filter={filter} choose={show} chosen={chosen} /></>
           : <Atlas map={map} view={drawn} label="Map of your project. The list has the same content." chosen={chosen} choose={choose} fits={filter === "all" ? undefined : fits} tools={tools} className="flex-1"
@@ -144,17 +144,18 @@ function Overview({ again, busy }: { again?: () => void; busy: boolean }) {
   const { counts, calls, ownership } = summary;
   const unclear = calls.unresolved ?? 0;
   const move = nextMove({ summary, map });
+  const secrets = summary.secrets.filter((s) => !s.test), testKeys = summary.secrets.filter((s) => s.test);
   const lands = map.lands.filter((l) => l.core > 0);
   const requests = [...summary.entries].filter((e) => e.kind === "endpoint").sort((a, b) => Number(b.id === summary.watch) - Number(a.id === summary.watch) || b.stops - a.stops);
   const [all, setAll] = useState(false);
   return (
     <div className="space-y-6 p-4 lg:p-5">
       <div className="next"><Title>{move.title}</Title><p className="mt-1.5">{move.why}</p><a className="btn" href={move.href}>{move.button}</a></div>
-      {summary.secrets.length > 0 && (
+      {secrets.length > 0 && (
         <section className="flex gap-3 rounded-box border-[1.5px] border-fail p-3.5" aria-label="Secret in the code">
           <Icon name="secret" size={20} className="mt-0.5 text-fail" />
           <div className="min-w-0"><h2 className="text-base!">A secret seems to be in the code</h2>
-            <p className="text-small">{summary.secrets.slice(0, 3).map((s) => <code key={`${s.file}${s.line}`} className="mr-2">{s.file}:{s.line}</code>)}{summary.secrets.length > 3 && `and ${summary.secrets.length - 3} more. `}OwnIt hides its value everywhere.</p></div>
+            <p className="text-small">{secrets.slice(0, 3).map((s) => <code key={`${s.file}${s.line}`} className="mr-2">{s.file}:{s.line}</code>)}{secrets.length > 3 && `and ${secrets.length - 3} more. `}OwnIt hides its value everywhere.</p></div>
         </section>
       )}
       {lands.length > 0 && (
@@ -181,6 +182,10 @@ function Overview({ again, busy }: { again?: () => void; busy: boolean }) {
         <details><summary className="font-semibold">How your score works</summary>
           <p className="mt-1.5">{ownership.core > 0 ? `OwnIt picked the ${ownership.core} functions that matter most. More important ones count more. A function is yours after correct answers to two different kinds of question. You own ${ownership.counts.owned} so far.` : "This project has too little code to build fair questions, so there is no score."}</p>
         </details>
+        {testKeys.length > 0 && <details><summary className="font-semibold">Keys in test files ({testKeys.length})</summary>
+          <p className="mt-1.5">Keys in tests are usually made up. Check that none of these is real. OwnIt hides their values.</p>
+          <ul className="mt-1.5 max-h-48 space-y-1 overflow-y-auto" tabIndex={0} aria-label="Keys in test files">{testKeys.map((s, i) => <li key={i}><code className="break-all">{s.file}:{s.line}</code></li>)}</ul>
+        </details>}
         <details><summary className="font-semibold">What OwnIt could not see</summary>
           <ul className="mt-1.5 list-disc space-y-1 pl-5">
             {unclear > 0 && <li>{unclear} {unclear === 1 ? "call goes" : "calls go"} somewhere we cannot tell. No question depends on {unclear === 1 ? "it" : "them"}.</li>}

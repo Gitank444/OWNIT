@@ -15,6 +15,7 @@ from typing import Literal
 
 from ownit.analyzer.modules import ModuleIndex
 from ownit.analyzer.scopes import Binding, ClassInfo, FuncInfo, Scope, ScopeBuilder
+from ownit.stop import checkpoint
 
 ValueKind = Literal[
     "module",  # ref: file path, or "folder/"
@@ -509,6 +510,7 @@ class Resolver:
         key = (id(node), id(scope))
         if key in self._memo:
             return self._memo[key]
+        checkpoint()
         if key in self._active or len(self._active) > 80:
             self._cycles += 1
             return []

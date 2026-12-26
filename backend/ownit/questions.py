@@ -16,6 +16,7 @@ from ownit.analyzer.model import Edge, Graph, Node
 from ownit.flows import build_flow
 from ownit.impact import Impact, ImpactEngine, Scenario, graph_paths
 from ownit.importance import is_trivial, rank
+from ownit.stop import checkpoint
 
 Kind = Literal["locate", "next", "trace", "crash", "delete", "signature", "value", "dependency", "route"]
 KINDS: tuple[Kind, ...] = ("locate", "next", "trace", "crash", "delete", "signature", "value", "dependency", "route")
@@ -81,7 +82,12 @@ class QuestionBank:
             self._locate, self._next, self._trace, self._crash, self._delete, self._signature, self._value,
             self._dependency, self._route,
         ]
-        return {question.id: question for make in makers for question in make()}
+        found = {}
+        for make in makers:
+            for question in make():
+                checkpoint()
+                found[question.id] = question
+        return found
 
     @cached_property
     def provable(self) -> dict[str, set[str]]:

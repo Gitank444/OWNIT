@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AtlasPicture } from "../components/Atlas";
 import { ThemeButton } from "../components/ThemeButton";
 import { Problem } from "../components/ui";
@@ -15,34 +15,47 @@ const PLAIN = { opened: [], tests: false, services: false };
 export function useJob(onDone: (project: string) => void) {
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [stopping, setStopping] = useState(false);
   const done = useRef(onDone);
   useEffect(() => { done.current = onDone; });
+  // Every answer goes through here: a quick analysis can already be over in the first one.
+  const take = useCallback((next: Job) => {
+    setJob(next);
+    if (next.state === "done" && next.project) done.current(next.project);
+    if (next.state === "failed" && next.error?.code !== "cancelled") setError(next.error?.message ?? "The analysis failed.");
+  }, []);
   const running = job?.state === "running" ? job.id : null;
   useEffect(() => {
     if (!running) return;
     let stopped = false;
     const timer = window.setInterval(() => {
       get<Job>(`/api/jobs/${running}`).then((next) => {
-        if (stopped) return;
-        setJob(next);
-        if (next.state === "done" && next.project) done.current(next.project);
-        if (next.state === "failed") setError(next.error?.message ?? "The analysis failed.");
+        if (!stopped) take(next);
       }, (problem: unknown) => { if (!stopped) { setError(messageOf(problem)); setJob(null); } });
     }, 250);
     return () => { stopped = true; window.clearInterval(timer); };
-  }, [running]);
+  }, [running, take]);
   const start = (url: string, body?: unknown) => {
     setError(null);
-    post<Job>(url, body).then(setJob, (problem: unknown) => setError(messageOf(problem)));
+    setStopping(false);
+    post<Job>(url, body).then(take, (problem: unknown) => setError(messageOf(problem)));
   };
-  return { job: running ? job : null, error, start };
+  const cancel = () => {
+    if (!running) return;
+    setStopping(true);
+    post(`/api/jobs/${running}/cancel`).catch((problem: unknown) => { setStopping(false); setError(messageOf(problem)); });
+  };
+  return { job: running ? job : null, error, start, cancel, stopping };
 }
 
-export function JobProgress({ job }: { job: Job }) {
+export function JobProgress({ job, cancel, stopping }: { job: Job; cancel: () => void; stopping: boolean }) {
   const share = job.total > 0 ? Math.round((100 * job.done) / job.total) : null;
   return (
-    <div role="status" className="panel p-4">
-      <p className="font-head text-lead font-bold">{job.step}{job.total > 0 && ` (${job.done} of ${job.total})`}</p>
+    <div className="panel p-4">
+      <div className="flex items-start justify-between gap-3">
+        <p role="status" className="font-head text-lead font-bold">{stopping ? "Stopping" : <>{job.step}{job.total > 0 && ` (${job.done} of ${job.total})`}</>}</p>
+        <button type="button" className="btn btn-small" disabled={stopping} onClick={cancel}>Cancel</button>
+      </div>
       <div className="mt-2.5 h-3 overflow-hidden rounded-[4px] bg-quiet">
         <div className={`h-full bg-ink transition-[width] ${share === null ? "w-1/3 animate-pulse" : ""}`} style={share === null ? undefined : { width: `${share}%` }} />
       </div>
@@ -54,7 +67,7 @@ export function JobProgress({ job }: { job: Job }) {
 export function Start() {
   const [source, setSource] = useState("");
   const saved = useData<SavedProject[]>("/api/projects");
-  const { job, error, start } = useJob((project) => go(link(project, "map")));
+  const { job, error, start, cancel, stopping } = useJob((project) => go(link(project, "map")));
   const busy = job !== null;
   const hero = useMemo(() => {
     const map = new ProjectMap(demo as MapData);
@@ -87,7 +100,7 @@ export function Start() {
                 <span className="min-w-52 flex-1 text-small text-muted">A small app that answers questions about a campus. This is its map.</span>
               </div>
             </div>
-            {(job || error) && <div className="mt-4">{job ? <JobProgress job={job} /> : <Problem text={error!} />}</div>}
+            {(job || error) && <div className="mt-4">{job ? <JobProgress job={job} cancel={cancel} stopping={stopping} /> : <Problem text={error!} />}</div>}
           </div>
           <div className="max-lg:-mx-5 max-sm:h-80 max-sm:overflow-hidden" style={{ aspectRatio: "1.07" }}><AtlasPicture sheet={hero.atlas} ink labels /></div>
         </div>

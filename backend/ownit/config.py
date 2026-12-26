@@ -21,6 +21,7 @@ class Limits:
     max_file_bytes: int = 1_000_000
     max_repo_bytes: int = 300_000_000
     clone_timeout_s: int = 120
+    analysis_timeout_s: int = 120  # after the download
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,7 @@ def load_settings() -> Settings:
         port=_env_int("OWNIT_PORT", base.port),
         data_dir=Path(env.get("OWNIT_DATA_DIR", str(base.data_dir))),
         web_dir=Path(env.get("OWNIT_WEB_DIR", str(base.web_dir))),
+        limits=Limits(analysis_timeout_s=_env_int("OWNIT_ANALYSIS_SECONDS", base.limits.analysis_timeout_s)),
         llm_provider=env.get("OWNIT_LLM", base.llm_provider),
         llm_model=env.get("OWNIT_MODEL", base.llm_model),
         llm_session_token_limit=_env_int("OWNIT_SESSION_TOKENS", base.llm_session_token_limit),

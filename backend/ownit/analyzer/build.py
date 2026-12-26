@@ -20,6 +20,7 @@ from ownit.analyzer.scopes import Binding, FuncInfo, Scope, ScopeBuilder, params
 from ownit.analyzer.stages import calls_model, own_stage, service_of, stage_of
 from ownit.analyzer.walk import SERVICE_STDLIB, Walker, is_test, package_of
 from ownit.ingest import Snapshot
+from ownit.stop import checkpoint
 
 Progress = Callable[[str, int, int], None]
 
@@ -39,6 +40,7 @@ def analyze(snapshot: Snapshot, progress: Progress = _quiet) -> Graph:
     builders: dict[str, ScopeBuilder] = {}
     total = len(snapshot.files)
     for number, source in enumerate(snapshot.files):
+        checkpoint()
         progress("Reading files", number, total)
         _file_node(graph, source.path, source.lines, source.sha)
         try:
@@ -82,6 +84,7 @@ def analyze(snapshot: Snapshot, progress: Progress = _quiet) -> Graph:
             walker.file_body(path, tree, builders[path].module)
     progress("Reading frameworks", 0, 1)
     for builder in builders.values():
+        checkpoint()
         for func in builder.functions:
             _function_node(graph, resolver, func, texts[builder.file])
     fastapi.finish(walker)

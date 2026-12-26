@@ -51,7 +51,7 @@ def test_summary_and_map(client: TestClient, demo: str) -> None:
     data = client.get(demo).json()
     assert data["counts"]["endpoints"] == 6 and data["ownership"]["score"] == 0
     assert data["next"]["screen"] == "flow"
-    assert data["secrets"] == [{"file": "app/config.py", "line": 17, "kind": "API key"}]
+    assert data["secrets"] == [{"file": "app/config.py", "line": 17, "kind": "API key", "test": False}]
     graph = client.get(f"{demo}/map").json()
     ids = {n["id"] for n in graph["nodes"]}
     assert all(e["from"] in ids and e["to"] in ids for e in graph["edges"])

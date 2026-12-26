@@ -38,3 +38,8 @@ Each entry: what, why, and the alternative that was not taken.
 31. **Two open font packages** (Figtree and Bricolage Grotesque) are served locally and replace Barlow. No other package was added.
 32. **A project that is too small for questions says "no score"**, not 0%.
 33. **The app was not rebuilt in place at the end**, because an older OwnIt was still running from this folder. `start.cmd --rebuild` was tested in a fresh copy.
+
+## Large projects
+
+34. **An analysis can be cancelled, and stops by itself after 120 seconds.** The long loops call `checkpoint()` (`ownit/stop.py`), and nothing is saved after a stop. *Alternative:* a separate process that can be killed, which needs more memory and a copy of the whole graph.
+35. **Keys in test files are a quiet note, not a red warning**, because they are nearly always made up. They are still listed, and still hidden.

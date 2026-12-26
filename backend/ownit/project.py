@@ -16,6 +16,7 @@ from ownit.importance import core_nodes
 from ownit.ingest import Snapshot, load_github, load_local, parse_github_url, read_folder
 from ownit.mastery import Answer, State, just_shown, node_hash, ownership, pick, states
 from ownit.questions import Question, QuestionBank, grade
+from ownit.stop import checkpoint, limit
 from ownit.store import Store
 
 
@@ -161,11 +162,13 @@ class Library:
         source = self.normal_source(kind, source)
         progress("Downloading from GitHub" if kind == "github" else "Opening the folder", 0, 0)
         snapshot = self._snapshot(kind, source)
+        limit(self.settings.limits.analysis_timeout_s)
         graph = analyze(snapshot, progress)
         sources = {f.path: f.text for f in snapshot.files}
         project = Project(project_id(kind, source), kind, source, graph, sources, self.store)
         progress("Preparing questions", 0, 0)
         _ = project.core
+        checkpoint()  # the last chance to stop: saving is all or nothing
         progress("Saving", 0, 0)
         self.store.save_project(project.id, kind, source, graph, sources)
         return self._remember(project)

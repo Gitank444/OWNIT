@@ -9,6 +9,7 @@ from typing import Any, Protocol
 from ownit.analyzer.infer import FRAMEWORK_OBJECTS, Resolver, Value
 from ownit.analyzer.model import Edge, Graph, Unresolved
 from ownit.analyzer.scopes import Binding, ClassInfo, FuncInfo, FunctionNode, Scope, params
+from ownit.stop import checkpoint
 
 # Calls that run a coroutine or read a generator to the end.
 CONSUMERS = {"list", "sum", "tuple", "set", "sorted", "dict", "max", "min", "any", "all", "frozenset", "next"}
@@ -123,6 +124,7 @@ class Walker:
 
     def body(self, statements: list[ast.stmt], ctx: Ctx) -> None:
         for statement in statements:
+            checkpoint()
             self.statement(statement, ctx)
             if _leaves(statement):
                 ctx = ctx.when("after a line that can return early")
