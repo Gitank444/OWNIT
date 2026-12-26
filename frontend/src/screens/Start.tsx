@@ -7,6 +7,7 @@ import { chart } from "../lib/atlas";
 import demo from "../lib/demo.json";
 import { ProjectMap } from "../lib/mapModel";
 import { go, link } from "../lib/router";
+import { isPublic } from "../lib/site";
 
 const isLink = (text: string) => /^(https?:\/\/|www\.|github\.com\/|git@)/i.test(text.trim());
 const PLAIN = { opened: [], tests: false, services: false };
@@ -32,7 +33,7 @@ export function useJob(onDone: (project: string) => void) {
       get<Job>(`/api/jobs/${running}`).then((next) => {
         if (!stopped) take(next);
       }, (problem: unknown) => { if (!stopped) { setError(messageOf(problem)); setJob(null); } });
-    }, 250);
+    }, isPublic() ? 1000 : 250);
     return () => { stopped = true; window.clearInterval(timer); };
   }, [running, take]);
   const start = (url: string, body?: unknown) => {
@@ -68,14 +69,14 @@ export function Start() {
   const [source, setSource] = useState("");
   const saved = useData<SavedProject[]>("/api/projects");
   const { job, error, start, cancel, stopping } = useJob((project) => go(link(project, "map")));
-  const busy = job !== null;
+  const busy = job !== null, shared = isPublic();
   const hero = useMemo(() => {
     const map = new ProjectMap(demo as MapData);
     return chart(map, { ...PLAIN, need: map.files.filter((f) => !map.hollow(f)).map((f) => f.id) }, { width: 640, height: 600 });
   }, []);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (source.trim()) start("/api/projects", { kind: isLink(source) ? "github" : "folder", source });
+    if (source.trim()) start("/api/projects", { kind: shared || isLink(source) ? "github" : "folder", source });
   };
   return (
     <div className="min-h-screen bg-sea">
@@ -87,19 +88,21 @@ export function Start() {
             <p className="mt-4 max-w-[46ch] text-lead">OwnIt draws your Python project as a map and asks you what breaks and why. Each piece you can explain becomes yours, in full colour.</p>
             <div className="panel mt-7 p-5">
               <form onSubmit={submit}>
-                <label htmlFor="source" className="font-semibold">GitHub link or folder on this computer</label>
+                <label htmlFor="source" className="font-semibold">{shared ? "Link to a public GitHub project" : "GitHub link or folder on this computer"}</label>
                 <div className="mt-1.5 flex flex-wrap gap-2">
                   <input id="source" className="field w-auto! min-w-52 flex-1" value={source} onChange={(e) => setSource(e.target.value)} disabled={busy}
                     placeholder="https://github.com/you/project" autoComplete="off" spellCheck={false} aria-describedby="source-help" />
                   <button className={`btn min-h-11! max-sm:w-full ${source.trim() ? "btn-go" : ""}`} disabled={busy || !source.trim()}>Draw my map</button>
                 </div>
-                <p id="source-help" className="mt-1.5 text-small text-muted">A public repository, or the full path of a folder, like <span className="whitespace-nowrap">C:\Users\you\project</span>.</p>
+                <p id="source-help" className="mt-1.5 text-small text-muted">{shared ? "Python projects only. A larger one can take a few minutes."
+                  : <>A public repository, or the full path of a folder, like <span className="whitespace-nowrap">C:\Users\you\project</span>.</>}</p>
               </form>
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-rule pt-4">
                 <button className={`btn min-h-11! max-sm:w-full ${source.trim() ? "" : "btn-go"}`} disabled={busy} onClick={() => start("/api/projects", { kind: "demo" })}>Try the demo project</button>
                 <span className="min-w-52 flex-1 text-small text-muted">A small app that answers questions about a campus. This is its map.</span>
               </div>
             </div>
+            {shared && <p className="mt-3 max-w-[60ch] text-small">Your maps and answers belong to this browser. A cookie remembers you, and there is no account. This is a small free website, so your progress can be deleted at any time.</p>}
             {(job || error) && <div className="mt-4">{job ? <JobProgress job={job} cancel={cancel} stopping={stopping} /> : <Problem text={error!} />}</div>}
           </div>
           <div className="max-lg:-mx-5 max-sm:h-80 max-sm:overflow-hidden" style={{ aspectRatio: "1.07" }}><AtlasPicture sheet={hero.atlas} ink labels /></div>
@@ -118,7 +121,7 @@ function Saved({ projects, changed }: { projects: SavedProject[]; changed: () =>
   const [ready, setReady] = useState(0);
   return (
     <section aria-labelledby="saved" className="mt-14">
-      <div className="flex flex-wrap items-baseline justify-between gap-3"><h2 id="saved" className="text-title!">Your maps</h2><a className="text-small font-semibold" href="#/traces">AI calls on this computer</a></div>
+      <div className="flex flex-wrap items-baseline justify-between gap-3"><h2 id="saved" className="text-title!">Your maps</h2>{!isPublic() && <a className="text-small font-semibold" href="#/traces">AI calls on this computer</a>}</div>
       <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {projects.map((p, i) => <SavedCard key={p.id} project={p} draw={i <= ready && i < PICTURES} drawn={() => setReady((r) => Math.max(r, i + 1))} changed={changed} />)}
       </ul>

@@ -50,3 +50,12 @@ Each entry: what, why, and the alternative that was not taken.
 37. **"Break it" draws one line to each broken place:** the one on which the break arrives first. The way to the start point chosen in the table is thick. *Alternative:* every link, which covered the map in red. The numbers and the reasons are unchanged.
 38. **Lines prefer open water to running along a file**, because a line close to a box looks connected to it. A dot shows where a line starts.
 39. **On a phone the order is: next step, a real secret if there is one, the map, then the lists.** A button skips the map.
+
+## Public website
+
+40. **A public mode in the same app, off by default.** It closes folders, AI help and the pages that show something for everybody. *Alternative:* a second app, which would fall behind.
+41. **A visitor is a random cookie, without an account.** The database holds only its hash. A project of somebody else looks the same as one that does not exist. *Alternative:* logins, which need passwords, mail and a privacy policy.
+42. **Each visitor has a copy of a project,** even when two open the same one. Projects are small (under 0.5 MB), and separate copies cannot mix up answers.
+43. **One analysis at a time, with a short queue.** The demo does not wait. Limits are for each browser and for all together, not for each internet address, because we cannot be sure which address is the real one behind a host.
+44. **The patterns that find secrets may start only at the start of a word or have a limited length.** Before, one line of 400,000 letters could block the server for minutes, at home too. The results are the same on 6,000 real files.
+45. **Render's free plan, not Hugging Face,** because Docker apps there need a paid plan.

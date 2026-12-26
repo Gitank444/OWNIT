@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from dataclasses import dataclass
 
 
@@ -12,9 +13,11 @@ class SecretHit:
     kind: str
 
 
+# These run on files from strangers, and nothing can interrupt a regular expression. So a match may start only at the
+# start of a word, or has a limited length: one very long line must not take minutes.
 _TOKENS: list[tuple[str, re.Pattern[str]]] = [
     ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)")),
-    ("API key", re.compile(r"\b(?:sk|pk|rk)(?:-(?=[\w-]*\d)[\w-]{16,}|_(?:live|test)_\w{10,})")),
+    ("API key", re.compile(r"\b(?:sk|pk|rk)(?:-(?=[\w-]{0,200}\d)[\w-]{16,}|_(?:live|test)_\w{10,})")),
     ("AWS key", re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b")),
     ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})")),
     ("Google key", re.compile(r"\bAIza[A-Za-z0-9_-]{30,}")),
@@ -23,17 +26,18 @@ _TOKENS: list[tuple[str, re.Pattern[str]]] = [
     ("Groq key", re.compile(r"\bgsk_[A-Za-z0-9]{20,}")),
     ("Tavily key", re.compile(r"\btvly-[A-Za-z0-9-]{16,}")),
     ("Telegram bot token", re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b")),
-    ("JSON web token", re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")),
+    ("JSON web token", re.compile(r"\beyJ[A-Za-z0-9_-]{8,1000}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")),
 ]
 
 # A name that ends in key/secret/token/password, then a quoted value:  API_KEY: str = "..."
 #   "password": "..."      getenv("API_KEY", "...")      environ["TOKEN"] = "..."
 _NAMED = re.compile(
-    r"""(?i)[\w.-]*(?:api_?key|secret(?:_?key)?|token|passw(?:or)?d|pwd|access_?key|private_?key|credentials?)
-        (?:["']?\]?\s*(?::\s*[\w\[\]. |]+?)?\s*(?:=|:)|["']\s*,)\s*[rbu]?(?P<q>["'])(?P<value>[^"'\s{}]{8,})(?P=q)""",
+    r"""(?i)(?<![\w.-])[\w.-]*(?:api_?key|secret(?:_?key)?|token|passw(?:or)?d|pwd|access_?key|private_?key|credentials?)
+        (?:["']?\]?(?:\s*:\s*[\w\[\]][\w\[\]. |]{0,80}?)?\s*(?:=|:)|["']\s*,)
+        \s*[rbu]?(?P<q>["'])(?P<value>[^"'\s{}]{8,})(?P=q)""",
     re.VERBOSE,
 )
-_URL_PASSWORD = re.compile(r"\b[a-z][a-z0-9+]*://[^\s:/@\"']+:(?P<value>[^\s@/\"'{}]{3,})@", re.IGNORECASE)
+_URL_PASSWORD = re.compile(r"\b[a-z][a-z0-9+]{0,20}://[^\s:/@\"']+:(?P<value>[^\s@/\"'{}]{3,})@", re.IGNORECASE)
 _PLACEHOLDER = re.compile(
     r"(?i)^(?:your|my|xxx|\*+|change|example|placeholder|dummy|insert|replace|enter|todo|<|/|\.|https?:)|"
     r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$"
@@ -47,9 +51,10 @@ def _blank(text: str) -> str:
 
 def mask_secrets(text: str) -> tuple[str, list[SecretHit]]:
     hits: dict[int, str] = {}
+    breaks = [match.start() for match in re.finditer("\n", text)]
 
     def record(start: int, kind: str) -> None:
-        hits.setdefault(text.count("\n", 0, start) + 1, kind)
+        hits.setdefault(bisect_left(breaks, start) + 1, kind)
 
     masked = text
     for kind, pattern in _TOKENS:

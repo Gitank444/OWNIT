@@ -6,6 +6,7 @@ import { FromCode, Loading, Problem, Title } from "../components/ui";
 import { messageOf, post, projectUrl, useData } from "../lib/api";
 import { useProject } from "../lib/project";
 import { link } from "../lib/router";
+import { isPublic } from "../lib/site";
 
 type Met = "yes" | "partly" | "no";
 interface Point { text: string; source: "code" | "concept"; file: string; line: number }
@@ -55,7 +56,7 @@ function Lobby({ data, open, reload }: { data: Data; open: (i: Interview) => voi
         {mentor.on && mentor.consent && <button className="btn" onClick={() => void start("ai")}>Start with AI feedback</button>}
       </div>
       {mentor.on ? !mentor.consent && <Consent status={mentor} done={reload} />
-        : <p className="text-small text-muted">AI feedback is off, because no AI key is set. You check your answers yourself, with points from your code. That works fully.</p>}
+        : <p className="text-small text-muted">{isPublic() ? "This website has no AI feedback." : "AI feedback is off, because no AI key is set."} You check your answers yourself, with points from your code. That works fully.</p>}
       {interviews.some((i) => i.finished) && (
         <section><h2>Earlier interviews</h2>
           <ul className="mt-2 divide-y divide-rule border-y border-rule">
@@ -69,7 +70,7 @@ function Lobby({ data, open, reload }: { data: Data; open: (i: Interview) => voi
           </ul>
         </section>
       )}
-      <ExportChoice />
+      {!isPublic() && <ExportChoice />}
     </div>
     </div>
   );

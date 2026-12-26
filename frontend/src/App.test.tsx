@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 
 const reply = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
-afterEach(() => { vi.unstubAllGlobals(); window.location.hash = ""; });
+afterEach(() => { vi.unstubAllGlobals(); window.location.hash = ""; delete document.documentElement.dataset.public; });
 
 test("the start page explains a bad link", async () => {
   vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) => init?.method === "POST"
@@ -56,4 +56,21 @@ test("cancel stops the analysis and is not shown as an error", async () => {
   await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Draw my map" })).toBeEnabled();
+});
+
+test("the public website offers only GitHub links", async () => {
+  document.documentElement.dataset.public = "";
+  const sent: unknown[] = [];
+  vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+    if (url.endsWith("/map")) return reply({ error: { code: "404", message: "Not here." } }, 404);
+    if (init?.method === "POST") { sent.push(JSON.parse(init.body as string)); return reply(job({}), 202); }
+    return reply([{ id: "a", name: "Mine", kind: "demo", source: "demo", updated: 1 }]);
+  }));
+  window.location.hash = "#/traces"; // this page is about your own computer
+  render(<App />);
+  await userEvent.type(screen.getByLabelText("Link to a public GitHub project"), "you/project");
+  await userEvent.click(screen.getByRole("button", { name: "Draw my map" }));
+  expect(sent).toEqual([{ kind: "github", source: "you/project" }]);
+  expect(await screen.findByText("Mine")).toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent(/this computer|folder/);
 });

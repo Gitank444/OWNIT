@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { isPublic } from "./site";
 
 export type State = "unknown" | "seen" | "practised" | "owned";
 export type Scenario = "crash" | "delete" | "signature";
@@ -77,7 +78,9 @@ async function call<T>(method: string, url: string, body?: unknown, signal?: Abo
     });
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new ApiError("offline", "OwnIt is not answering. Check that the start window is still open, then try again.");
+    throw new ApiError("offline", isPublic()
+      ? "OwnIt is not answering. The website may be starting up. Try again in a minute."
+      : "OwnIt is not answering. Check that the start window is still open, then try again.");
   }
   const data: unknown = await response.json().catch(() => null);
   if (response.ok) return data as T;

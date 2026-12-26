@@ -50,6 +50,11 @@ see where you are strong. There is a light and a dark theme.
 **Ownership** goes up only through correct answers to computed questions. A function is yours after correct answers to two
 different kinds of question. When its code changes, it starts again. Looking, reading and AI marks never count.
 
+## Put it online
+
+OwnIt has a public mode, in which each visitor has their own projects and folders stay closed. See
+[docs/DEPLOY.md](docs/DEPLOY.md). Never put the normal mode online: it can open every folder of the computer.
+
 ## AI help is optional
 
 Everything above works without AI. With a Claude sign-in you can also ask questions about your code and get feedback on

@@ -24,7 +24,7 @@ class Ask(BaseModel):
     question: str = Field(default="", max_length=1000)
 
 
-def add_mentor_routes(app: FastAPI, store: Store, mentor: Mentor) -> None:
+def add_mentor_routes(app: FastAPI, store: Store, mentor: Mentor, shared: bool) -> None:
     @app.get("/api/projects/{ident}/mentor")
     def status(project: Current) -> dict[str, Any]:
         return mentor.status(project)
@@ -37,6 +37,9 @@ def add_mentor_routes(app: FastAPI, store: Store, mentor: Mentor) -> None:
     @app.post("/api/projects/{ident}/mentor/explain")
     def explain(project: Current, body: Ask) -> dict[str, Any]:
         return mentor.explain(project, known_node(project, body.node), body.question)
+
+    if shared:
+        return  # what follows shows or changes something for everybody at once
 
     @app.get("/api/traces")
     def traces() -> dict[str, Any]:

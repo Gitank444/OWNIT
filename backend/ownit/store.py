@@ -18,7 +18,8 @@ from ownit.mastery import Answer
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS projects (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, source TEXT NOT NULL,
-    created REAL NOT NULL, updated REAL NOT NULL, graph BLOB NOT NULL, sources BLOB NOT NULL
+    created REAL NOT NULL, updated REAL NOT NULL, graph BLOB NOT NULL, sources BLOB NOT NULL,
+    owner TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS answers (
     id INTEGER PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -61,6 +62,8 @@ class Store:
         self._lock = threading.Lock()  # one writer at a time; SQLite handles the readers
         with self._open() as db:
             db.executescript(SCHEMA)
+            if "owner" not in {row["name"] for row in db.execute("PRAGMA table_info(projects)")}:  # made before 1.1
+                db.execute("ALTER TABLE projects ADD COLUMN owner TEXT NOT NULL DEFAULT ''")
 
     @contextmanager
     def _open(self) -> Iterator[sqlite3.Connection]:
@@ -83,17 +86,20 @@ class Store:
 
     # --- projects --------------------------------------------------------------------------
 
-    def save_project(self, ident: str, kind: str, source: str, graph: Graph, sources: dict[str, str]) -> None:
+    def save_project(self, ident: str, kind: str, source: str, graph: Graph, sources: dict[str, str],
+                     owner: str = "") -> None:
         now = time.time()
         self._write(
-            "INSERT INTO projects (id, name, kind, source, created, updated, graph, sources) VALUES (?,?,?,?,?,?,?,?) "
+            "INSERT INTO projects (id, name, kind, source, created, updated, graph, sources, owner) "
+            "VALUES (?,?,?,?,?,?,?,?,?) "
             "ON CONFLICT(id) DO UPDATE SET name=excluded.name, updated=excluded.updated, graph=excluded.graph, "
             "sources=excluded.sources",
-            (ident, graph.name, kind, source, now, now, _pack(graph.to_dict()), _pack(sources)),
+            (ident, graph.name, kind, source, now, now, _pack(graph.to_dict()), _pack(sources), owner),
         )
 
-    def projects(self) -> list[dict[str, Any]]:
-        rows = self._read("SELECT id, name, kind, source, created, updated FROM projects ORDER BY updated DESC")
+    def projects(self, owner: str = "") -> list[dict[str, Any]]:
+        rows = self._read("SELECT id, name, kind, source, created, updated FROM projects WHERE owner = ? "
+                          "ORDER BY updated DESC", (owner,))
         return [dict(row) for row in rows]
 
     def project(self, ident: str) -> dict[str, Any] | None:
@@ -108,6 +114,13 @@ class Store:
     def delete_project(self, ident: str) -> None:
         self._write("DELETE FROM traces WHERE project = ?", (ident,))
         self._write("DELETE FROM projects WHERE id = ?", (ident,))
+
+    def outdated(self, most: int, days: int) -> list[str]:
+        """The public website keeps projects for some days, and only so many."""
+        rows = self._read("SELECT id FROM projects WHERE updated < ? UNION SELECT id FROM "
+                          "(SELECT id FROM projects ORDER BY updated DESC LIMIT -1 OFFSET ?)",
+                          (time.time() - days * 86_400, most))
+        return [row["id"] for row in rows]
 
     # --- progress --------------------------------------------------------------------------
 

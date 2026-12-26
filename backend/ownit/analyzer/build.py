@@ -49,7 +49,7 @@ def analyze(snapshot: Snapshot, progress: Progress = _quiet) -> Graph:
                 tree = _parse(source.text)
             builder = ScopeBuilder(source.path)
             builder.visit(tree)
-        except (SyntaxError, ValueError, RecursionError) as error:
+        except (SyntaxError, ValueError, RecursionError, MemoryError) as error:  # MemoryError: nested too deeply
             line = getattr(error, "lineno", None) or 1
             message = getattr(error, "msg", None) or "this file is too complex to read"
             words = sorted(set(re.findall(r"[A-Za-z_]\w*", source.text)))[:5000]  # who might be used in there
@@ -109,6 +109,8 @@ def _parse(text: str) -> ast.Module:
                 raise
             lines = text.split("\n")
             line = lines[error.lineno - 1]
+            if len(line) > 1000:
+                raise  # nobody writes this, and the search below would take very long
             lines[error.lineno - 1] = re.sub(r"\bexcept(\*?)\s+([^:()]+?)\s*:", r"except\1 (\2):", line, count=1)
             if lines[error.lineno - 1] == line:
                 raise

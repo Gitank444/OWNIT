@@ -78,6 +78,6 @@ _OWN_NAMES: list[tuple[str, re.Pattern[str]]] = [
 def own_stage(name: str) -> str | None:
     """A guess for the project's own functions, from the name. Always shown as "possible"."""
     for stage, pattern in _OWN_NAMES:
-        if pattern.search(name):
+        if pattern.search(name[:200]):
             return stage
     return None

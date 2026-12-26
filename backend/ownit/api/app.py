@@ -6,17 +6,18 @@ from dataclasses import asdict
 from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from ownit import __version__
 from ownit.api import views
 from ownit.api.interview import add_interview_routes
-from ownit.api.jobs import Jobs
+from ownit.api.jobs import Busy, Jobs
 from ownit.api.mentor import add_mentor_routes
 from ownit.api.projects import Current, known_node
-from ownit.api.security import local_only
+from ownit.api.security import local_only, public_site
+from ownit.api.visitors import Visitors, owner_of
 from ownit.config import Settings, load_settings
 from ownit.impact import SCENARIOS, Scenario
 from ownit.ingest import IngestError
@@ -57,7 +58,8 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
     library = Library(settings, store)
     jobs = Jobs(library)
     app.state.settings, app.state.store, app.state.library = settings, store, library
-    app.middleware("http")(local_only(settings.dev_origins))
+    app.middleware("http")(public_site(settings.public_hosts, Visitors()) if settings.public
+                           else local_only(settings.dev_origins))
 
     @app.exception_handler(IngestError)
     def ingest_error(_request: Request, error: IngestError) -> JSONResponse:
@@ -66,6 +68,10 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
     @app.exception_handler(MentorError)
     def mentor_error(_request: Request, error: MentorError) -> JSONResponse:
         return JSONResponse({"error": {"code": error.code, "message": error.message}}, status_code=503)
+
+    @app.exception_handler(Busy)
+    def busy(_request: Request, error: Busy) -> JSONResponse:
+        return JSONResponse({"error": {"code": "busy", "message": str(error)}}, status_code=429)
 
     @app.exception_handler(HTTPException)
     def http_error(_request: Request, error: HTTPException) -> JSONResponse:
@@ -78,23 +84,25 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
     # --- projects --------------------------------------------------------------------------
 
     @app.get("/api/projects")
-    def list_projects() -> list[dict[str, Any]]:
-        return store.projects()
+    def list_projects(request: Request) -> list[dict[str, Any]]:
+        return store.projects(owner_of(request))
 
     @app.post("/api/projects", status_code=202)
-    def add_project(body: NewProject) -> dict[str, Any]:
-        return asdict(jobs.start(body.kind, body.source))
+    def add_project(body: NewProject, request: Request) -> dict[str, Any]:
+        if settings.public and body.kind == "folder":
+            raise HTTPException(403, "This website opens only GitHub links. To open a folder, run OwnIt at home.")
+        return asdict(jobs.start(body.kind, body.source, owner_of(request)))
 
     @app.get("/api/jobs/{ident}")
-    def job(ident: str) -> dict[str, Any]:
-        found = jobs.get(ident)
+    def job(ident: str, request: Request) -> dict[str, Any]:
+        found = jobs.get(ident, owner_of(request))
         if found is None:
             raise HTTPException(404, "This analysis is not running any more. Start it again.")
         return found
 
     @app.post("/api/jobs/{ident}/cancel", status_code=202)
-    def cancel_job(ident: str) -> dict[str, Any]:
-        found = jobs.cancel(ident)
+    def cancel_job(ident: str, request: Request) -> dict[str, Any]:
+        found = jobs.cancel(ident, owner_of(request))
         if found is None:
             raise HTTPException(404, "This analysis is not running any more.")
         return found
@@ -105,7 +113,7 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
 
     @app.post("/api/projects/{ident}/refresh", status_code=202)
     def refresh(project: Current) -> dict[str, Any]:
-        return asdict(jobs.start(project.kind, project.source))
+        return asdict(jobs.start(project.kind, project.source, project.owner))
 
     @app.delete("/api/projects/{ident}")
     def delete_project(project: Current) -> dict[str, bool]:
@@ -205,10 +213,14 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
         headers = {"Content-Disposition": 'attachment; filename="ownit-report.md"'}
         return PlainTextResponse(text, media_type="text/markdown; charset=utf-8", headers=headers)
 
-    mentor = Mentor(settings, store, provider or create_provider(settings))
+    mentor = Mentor(settings, store, None if settings.public else provider or create_provider(settings))
     add_interview_routes(app, store, mentor)
-    add_mentor_routes(app, store, mentor)
+    add_mentor_routes(app, store, mentor, shared=settings.public)
 
-    if (settings.web_dir / "index.html").exists():
+    page = settings.web_dir / "index.html"
+    if page.exists():
+        if settings.public:  # tells the pages which texts to show
+            marked = page.read_text(encoding="utf-8").replace("<html ", "<html data-public ", 1)
+            app.get("/")(lambda: HTMLResponse(marked, headers={"Cache-Control": "no-cache"}))
         app.mount("/", StaticFiles(directory=settings.web_dir, html=True), name="web")
     return app

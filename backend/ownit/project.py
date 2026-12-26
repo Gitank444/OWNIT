@@ -20,12 +20,16 @@ from ownit.stop import checkpoint, limit
 from ownit.store import Store
 
 
-def project_id(kind: str, source: str) -> str:
+def project_id(kind: str, source: str, owner: str = "") -> str:
+    if owner:
+        return hashlib.sha256(f"{owner}|{kind}|{source}".encode()).hexdigest()[:24]
     return hashlib.sha256(f"{kind}|{source}".encode()).hexdigest()[:12]
 
 
 class Project:
-    def __init__(self, ident: str, kind: str, source: str, graph: Graph, sources: dict[str, str], store: Store) -> None:
+    def __init__(self, ident: str, kind: str, source: str, graph: Graph, sources: dict[str, str], store: Store,
+                 owner: str = "") -> None:
+        self.owner = owner  # a visitor of the public website, else empty
         self.id, self.kind, self.source = ident, kind, source
         self.graph, self.sources, self.store = graph, sources, store
         self.engine = ImpactEngine(graph)
@@ -127,20 +131,32 @@ class Library:
         row = self.store.project(ident)
         if row is None:
             return None
-        return self._remember(Project(ident, row["kind"], row["source"], row["graph"], row["sources"], self.store))
+        return self._remember(Project(ident, row["kind"], row["source"], row["graph"], row["sources"], self.store,
+                                      row["owner"]))
 
     def _remember(self, project: Project) -> Project:
         with self._lock:
             self._cache[project.id] = project
             self._cache.move_to_end(project.id)
-            while len(self._cache) > 3:
+            while len(self._cache) > 1 and self._too_much():
                 self._cache.popitem(last=False)
         return project
+
+    def _too_much(self) -> bool:
+        limits = self.settings.limits
+        parts = sum(len(p.graph.nodes) + len(p.graph.edges) for p in self._cache.values())
+        too_heavy = limits.cached_parts is not None and parts > limits.cached_parts
+        return too_heavy or len(self._cache) > limits.cached_projects
 
     def forget(self, ident: str) -> None:
         with self._lock:
             self._cache.pop(ident, None)
         self.store.delete_project(ident)
+
+    def tidy(self) -> None:
+        limits = self.settings.limits
+        for ident in self.store.outdated(limits.projects_in_all, limits.days_kept):
+            self.forget(ident)
 
     def _snapshot(self, kind: str, source: str) -> Snapshot:
         limits = self.settings.limits
@@ -158,17 +174,17 @@ class Library:
             return f"https://github.com/{ref.owner}/{ref.repo}" + (f"/tree/{ref.branch}" if ref.branch else "")
         return "demo" if kind == "demo" else source.strip().strip('"').rstrip("\\/")
 
-    def add(self, kind: str, source: str, progress: Any = lambda *_: None) -> Project:
+    def add(self, kind: str, source: str, progress: Any = lambda *_: None, owner: str = "") -> Project:
         source = self.normal_source(kind, source)
         progress("Downloading from GitHub" if kind == "github" else "Opening the folder", 0, 0)
         snapshot = self._snapshot(kind, source)
         limit(self.settings.limits.analysis_timeout_s)
         graph = analyze(snapshot, progress)
         sources = {f.path: f.text for f in snapshot.files}
-        project = Project(project_id(kind, source), kind, source, graph, sources, self.store)
+        project = Project(project_id(kind, source, owner), kind, source, graph, sources, self.store, owner)
         progress("Preparing questions", 0, 0)
         _ = project.core
         checkpoint()  # the last chance to stop: saving is all or nothing
         progress("Saving", 0, 0)
-        self.store.save_project(project.id, kind, source, graph, sources)
+        self.store.save_project(project.id, kind, source, graph, sources, owner)
         return self._remember(project)

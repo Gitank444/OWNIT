@@ -285,7 +285,7 @@ def read_folder(root: Path, name: str, limits: Limits) -> Snapshot:
     entries = sorted(_walk(root, limits, snapshot.notices))
     if not entries:
         raise IngestError("empty", "This repo has no files to read.")
-    python_seen = notebooks = 0
+    python_seen = notebooks = words = left_out = 0
     for relative, path, size in entries:
         checkpoint()
         base = path.name
@@ -313,6 +313,12 @@ def read_folder(root: Path, name: str, limits: Limits) -> Snapshot:
             snapshot.notices.append(f"{relative} could not be read as text and was skipped.")
             snapshot.others.append(OtherFile(relative, "Python (unreadable)", size))
             continue
+        if limits.max_words is not None:
+            here = len(re.findall(r"\w+|[^\w\s]", text))
+            if words + here > limits.max_words:
+                left_out += 1
+                continue
+            words += here
         sha = hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
         masked, hits = mask_secrets(text)
         snapshot.secrets += [{"file": relative, "line": hit.line, "kind": hit.kind} for hit in hits]
@@ -321,7 +327,11 @@ def read_folder(root: Path, name: str, limits: Limits) -> Snapshot:
         snapshot.notices.append(
             f"Only the first {limits.max_python_files} of {python_seen} Python files were analysed."
         )
+    if left_out:
+        snapshot.notices.append(f"This project is large. {left_out} Python files were not analysed.")
     if not snapshot.files:
+        if left_out:
+            raise IngestError("too_large", "The Python files of this project are too large for this website.")
         if notebooks:
             raise IngestError(
                 "notebooks_only",

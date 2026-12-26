@@ -24,6 +24,13 @@ def main() -> None:
     parser.add_argument("--no-browser", action="store_true", help="do not open a browser tab")
     args = parser.parse_args()
     settings = load_settings()
+    if settings.public:
+        if not settings.public_hosts:
+            sys.exit("The public website needs its address: set OWNIT_HOSTS, for example ownit.example.com.")
+        print(f"OwnIt is running as a public website for {', '.join(settings.public_hosts)}", flush=True)
+        uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_level="warning",
+                    server_header=False, limit_concurrency=200)
+        return
     url = f"http://{settings.host}:{settings.port}"
     if not port_is_free(settings.host, settings.port):
         sys.exit(f"Port {settings.port} is already in use. If OwnIt is already running, open {url}.\n"

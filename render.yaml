@@ -1,0 +1,8 @@
+# Render reads this file when you choose New > Blueprint. See docs/DEPLOY.md.
+services:
+  - type: web
+    name: ownit
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
