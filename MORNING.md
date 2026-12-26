@@ -4,7 +4,7 @@ OwnIt v1 works. Everything is committed on this computer. Nothing was pushed or 
 
 ## Start
 
-    cd C:\Users\Gitank\explainer
+    cd path\to\explainer
     .\start.cmd
 
 It opens http://127.0.0.1:8321. Keep the window open. Closing it stops OwnIt. Your progress is saved.

@@ -1,15 +1,51 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets.toml
+secrets.json
+
+# Your saved OwnIt projects, answers and AI call log (only the top-level folder)
+/data/
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.log
+
+# Personal editor and tool settings
+.vscode/
+.idea/
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Python
 .venv/
-node_modules/
+venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Frontend
+node_modules/
 frontend/dist/
 frontend/test-results/
 frontend/playwright-report/
 frontend/screenshots/
 *.tsbuildinfo
-data/
-*.egg-info/
-.env
+
+# Operating system
+.DS_Store
+Thumbs.db
+desktop.ini
