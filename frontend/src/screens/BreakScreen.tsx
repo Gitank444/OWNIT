@@ -176,13 +176,16 @@ function Outcome({ data, view, result, picked, again }: { data: BreakTargets; vi
   const missed = data.options.filter((o) => affected.has(o.id) && !picked.includes(o.id));
   const [focus, setFocus] = useState<string | null>((missed[0] ?? failing[0])?.id ?? null);
   const [run, setRun] = useState(0);
-  const { paint, seconds } = useMemo(() => spread(data, result, affected), [data, result, affected]);
+  const { paint: whole, seconds } = useMemo(() => spread(data, result, affected), [data, result, affected]);
   const [told, setTold] = useState(false); // first the break spreads, then the result is told
+  const [settled, setSettled] = useState(false); // false again while it plays once more
   useEffect(() => {
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => setTold(true), still ? 0 : seconds * 1000);
+    const timer = window.setTimeout(() => { setTold(true); setSettled(true); }, still ? 0 : seconds * 1000);
     return () => window.clearTimeout(timer);
-  }, [seconds]);
+  }, [seconds, run]);
+  // Afterwards the way to the chosen start point stands out.
+  const paint = useMemo<Paint>(() => (settled && focus ? { ...whole, ways: whole.ways.map((w) => ({ ...w, delay: 0, dim: w.hit !== focus })) } : whole), [whole, settled, focus]);
   const nothing = failing.length === 0;
   const saidRight = data.options.filter((o) => picked.includes(o.id) === affected.has(o.id)).length;
   const later = impact.affected.filter((a) => a.kind === "file" && !a.test);
@@ -192,8 +195,8 @@ function Outcome({ data, view, result, picked, again }: { data: BreakTargets; vi
   return (
     <MapAndPanel
       map={<Atlas key={run} map={map} view={view} paint={paint} label="How the break spreads over your project. The same result is listed beside the map." className="flex-1"
-        legend={<Legend><span className="inline-flex items-center gap-1.5 text-fail"><Icon name="cross" size={16} weight={2.8} />fails every time</span><span className="inline-flex items-center gap-1.5"><Icon name="maybe" size={16} weight={2.4} className="text-fail" />can fail</span><span>Grey: keeps working</span>
-          <button className="font-bold underline underline-offset-3" onClick={() => setRun(run + 1)}>Play again</button></Legend>} />}
+        legend={<Legend><span className="inline-flex items-center gap-1.5 text-fail"><Icon name="cross" size={16} weight={2.8} />fails every time</span><span className="inline-flex items-center gap-1.5"><Icon name="maybe" size={16} weight={2.4} className="text-fail" />can fail</span><span>Grey: keeps working</span>{settled && shown && failing.length > 1 && <span className="break-all">Thick line: the way to {shown.name}</span>}
+          <button className="font-bold underline underline-offset-3" onClick={() => { setSettled(false); setRun(run + 1); }}>Play again</button></Legend>} />}
       panel={!told ? (
         <div className="p-5"><Title sub="OwnIt follows every link in your code from this function to the start points.">It breaks…</Title>
           {shown && !wide && <div className="mt-5"><Trail label="How the break spreads" stops={stopsOf(map, impact.target.name, shown)} /></div>}</div>
@@ -269,12 +272,12 @@ export const nameOf = (map: ProjectMap, id: string) => map.byId.get(id)?.name ??
 
 const PACE = 0.55; // seconds from one place to the next, at most
 
-function spread(data: BreakTargets, { impact }: BreakResult, affected: Map<string, Affected>): { paint: Paint; seconds: number } {
+function spread(data: BreakTargets, { impact }: BreakResult, affected: Map<string, Affected>): { paint: Omit<Paint, "ways"> & { ways: (Way & { hit: string })[] }; seconds: number } {
   const hits = data.options.flatMap((o) => affected.get(o.id) ?? []);
   const deepest = Math.max(0, ...hits.map((h) => h.chain.length - 1));
   const pace = Math.min(PACE, 2.6 / Math.max(1, deepest));
   const marks = new Map<string, Mark>([[impact.target.id, { tone: "target", text: impact.target.name, words: `${impact.target.name} breaks here`, delay: 0 }]]);
-  const ways: Way[] = [];
+  const ways: (Way & { hit: string })[] = [];
   for (const hit of hits) {
     let from = impact.target.id;
     hit.chain.forEach((step, i) => {
@@ -282,7 +285,7 @@ function spread(data: BreakTargets, { impact }: BreakResult, affected: Map<strin
       const node = step.id === hit.id ? hit : affected.get(step.id);
       const look = node?.level === "may" ? "may" as const : "fail" as const;
       const delay = i * pace;
-      ways.push({ from, to: step.id, look, delay: Math.max(0, delay - pace * 0.75) });
+      ways.push({ hit: hit.id, from, to: step.id, look, turn: i, delay: Math.max(0, delay - pace * 0.75) });
       const known = marks.get(step.id);
       if (!known || (known.delay ?? 0) > delay) marks.set(step.id, { tone: look, text: node?.name ?? step.id, words: `${node?.name ?? step.id} ${look === "fail" ? "fails" : "can fail"}`, delay, door: step.id === hit.id });
       from = step.id;

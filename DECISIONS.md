@@ -43,3 +43,10 @@ Each entry: what, why, and the alternative that was not taken.
 
 34. **An analysis can be cancelled, and stops by itself after 120 seconds.** The long loops call `checkpoint()` (`ownit/stop.py`), and nothing is saved after a stop. *Alternative:* a separate process that can be killed, which needs more memory and a copy of the whole graph.
 35. **Keys in test files are a quiet note, not a red warning**, because they are nearly always made up. They are still listed, and still hidden.
+
+## Clearer maps
+
+36. **A box with several broken parts shows one real name and a count** ("POST /ask +1"), not "2 start points". The table beside the map has all names.
+37. **"Break it" draws one line to each broken place:** the one on which the break arrives first. The way to the start point chosen in the table is thick. *Alternative:* every link, which covered the map in red. The numbers and the reasons are unchanged.
+38. **Lines prefer open water to running along a file**, because a line close to a box looks connected to it. A dot shows where a line starts.
+39. **On a phone the order is: next step, a real secret if there is one, the map, then the lists.** A button skips the map.

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { MapData, MapNode } from "./api";
 import { READABLE, SMALLEST, chart, coast, column, startZoom, twins, type Atlas, type Rect } from "./atlas";
 import { ProjectMap, combine, type MapView } from "./mapModel";
-import { curve, routers, straighten, type Point } from "./routes";
+import { Router, curve, routers, straighten, type Point } from "./routes";
 
 const view: MapView = { opened: [], tests: false, services: true };
 const node = (id: string, kind: string, file = "", extra: Partial<MapNode> = {}): MapNode =>
@@ -132,4 +132,11 @@ test("coast is closed, and a line has round corners", () => {
   expect(curve([{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 40 }], 10)).toBe("M0,0L30,0Q40,0 40,10L40,40");
   expect(curve([{ x: 0, y: 0 }])).toBe("");
   expect(straighten([{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 9, y: 0 }])).toHaveLength(2);
+});
+
+test("a long line prefers open water to running along other files", () => {
+  const ends = new Map<string, Rect>([["a", { x: 0, y: 0, width: 100, height: 60 }], ["between", { x: 0, y: 73, width: 100, height: 300 }], ["b", { x: 0, y: 386, width: 100, height: 60 }]]);
+  const way = new Router(ends, [], 6.5, { xs: [-20, 120], ys: [] }).route("a", "b")!;
+  const beside = way.slice(1).some((p, i) => p.x === way[i]!.x && Math.abs(p.y - way[i]!.y) > 100 && p.x > -10 && p.x < 110);
+  expect(beside).toBe(false);
 });

@@ -102,3 +102,31 @@ test("five answers end with what changed, what was missed and one next step", as
   await expect(page.getByText("Right answer:")).toHaveCount(5 - right);
   await expect(page.locator(".next")).toHaveCount(1);
 });
+
+test("a break shows real names, one line to each place, and the way to the start point you choose", async ({ page }) => {
+  const id = await openDemo(page);
+  await page.goto(`/#/p/${id}/break?target=${encodeURIComponent("app/rag/retriever.py::retrieve")}`);
+  await page.getByRole("checkbox", { name: "GET /health" }).check();
+  await page.getByRole("button", { name: "Break it" }).click();
+  await expect(page.getByRole("heading", { name: "You said, the code says" })).toBeVisible();
+  await expect(region(page).locator('[title="app/routers/ask.py"] .mark')).toContainText("POST /ask +1");
+  await expect(region(page)).not.toContainText(/\d+ (start points|functions)/);
+  const lines = region(page).locator(".way"), bold = region(page).locator(".way:not([data-dim])");
+  await page.getByRole("button", { name: "GET /search", exact: true }).click();
+  await expect(bold).toHaveCount(1); // retrieve is called by the endpoint itself
+  const quick = await lines.count();
+  await page.getByRole("button", { name: "POST /ask", exact: true }).click();
+  await expect(bold).toHaveCount(3); // retriever, nodes, build, ask
+  expect(quick).toBeLessThanOrEqual(4);
+});
+
+test("on a phone the map comes right after the next step, and a chosen file opens in view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openDemo(page);
+  const top = (await region(page).boundingBox())!.y;
+  expect(top).toBeLessThan(700);
+  await expect(page.locator(".next")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Your islands" })).toHaveCount(1);
+  await page.getByRole("button", { name: /^rebuild_index\.py|^scripts\/rebuild_index\.py/ }).click();
+  await expect(page.getByRole("heading", { name: "rebuild_index.py" })).toBeInViewport();
+});

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Atlas, Legend } from "../components/Atlas";
 import { Icon } from "../components/Icon";
 import { NodePanel } from "../components/NodePanel";
@@ -7,12 +7,15 @@ import { projectUrl, type State } from "../lib/api";
 import { combine, type MapView, type ProjectMap, type Province } from "../lib/mapModel";
 import { nextMove, useProject } from "../lib/project";
 import { go, link } from "../lib/router";
+import { useBeside } from "../lib/wide";
 import { JobProgress, useJob } from "./Start";
 
 const STATES: State[] = ["unknown", "seen", "practised", "owned"];
 
 export function MapScreen({ params }: { params: URLSearchParams }) {
   const { summary, map, reload } = useProject();
+  const beside = useBeside();
+  const details = useRef<HTMLElement>(null);
   const refresh = useJob(reload);
   const chosen = params.get("node");
   const [view, setView] = useState<MapView>({ opened: [], tests: false, services: true, list: true });
@@ -29,6 +32,8 @@ export function MapScreen({ params }: { params: URLSearchParams }) {
     else if (folder !== undefined) setView((v) => ({ ...v, opened: [...v.opened.filter((f) => f !== folder), folder].slice(-3) }));
     else show(id);
   }, [show, setList, setView]);
+  // Below each other, the details of a chosen file open above the map: go there.
+  useEffect(() => { if (chosen && !beside) details.current?.scrollIntoView({ block: "start" }); }, [chosen, beside]);
   const fits = useCallback((p: Province) => filter === "all" || (p.counted && (p.kind === "file" ? map.states(p.id).includes(filter) : p.state === filter)), [filter, map]);
 
   if (map.files.length === 0) return <Empty title="There is no Python here"><p>OwnIt maps Python files, and this project has none.</p><a className="btn btn-go" href="#/">Open another project</a></Empty>;
@@ -53,7 +58,8 @@ export function MapScreen({ params }: { params: URLSearchParams }) {
   );
   return (
     <div className="grid lg:h-full lg:grid-cols-[minmax(0,1fr)_21rem] xl:grid-cols-[minmax(0,1fr)_25rem]">
-      <section aria-label="Your project" className="flex min-h-0 min-w-0 flex-col bg-sea max-lg:order-2">
+      {!beside && !chosen && <div className="space-y-3 p-4 pb-5"><Start /><button className="text-small font-semibold underline" onClick={() => details.current?.scrollIntoView({ block: "start" })}>Skip the map: islands and requests</button></div>}
+      <section aria-label="Your project" className={`flex min-h-0 min-w-0 flex-col bg-sea ${chosen ? "max-lg:order-2" : ""}`}>
         {(refresh.job || refresh.error) && <div className="p-4 pb-0">{refresh.job ? <JobProgress job={refresh.job} cancel={refresh.cancel} stopping={refresh.stopping} /> : <Problem text={refresh.error!} />}</div>}
         {list
           ? <><div className="flex flex-wrap items-center gap-2 px-4 pt-3 pb-1">{tools}</div><ListView map={map} view={view} filter={filter} choose={show} chosen={chosen} /></>
@@ -62,9 +68,9 @@ export function MapScreen({ params }: { params: URLSearchParams }) {
               ? <><span className="inline-flex items-center gap-1.5"><Line />sure link</span><span className="inline-flex items-center gap-1.5"><Line dash />possible link</span><span className="text-muted">Choose the file again to see its functions</span></>
               : STATES.map((s) => <StateLabel key={s} state={s} hue="teal" />)}</Legend>} />}
       </section>
-      <aside className="min-h-0 border-rule bg-card lg:overflow-y-auto lg:border-l" aria-label="Details">
+      <aside ref={details} className="min-h-0 scroll-mt-16 border-rule bg-card lg:overflow-y-auto lg:border-l" aria-label="Details">
         {chosen ? <NodePanel key={chosen} id={chosen} choose={show} close={() => show(null)} />
-          : <Overview again={summary.kind === "demo" ? undefined : () => refresh.start(projectUrl(summary.id, "/refresh"))} busy={refresh.job !== null} />}
+          : <Overview start={beside} again={summary.kind === "demo" ? undefined : () => refresh.start(projectUrl(summary.id, "/refresh"))} busy={refresh.job !== null} />}
       </aside>
     </div>
   );
@@ -139,17 +145,13 @@ function ListView({ map, view, filter, choose, chosen }: { map: ProjectMap; view
   );
 }
 
-function Overview({ again, busy }: { again?: () => void; busy: boolean }) {
+/** The one next step, and a real secret if there is one. On a phone this stands above the map. */
+function Start() {
   const { summary, map } = useProject();
-  const { counts, calls, ownership } = summary;
-  const unclear = calls.unresolved ?? 0;
   const move = nextMove({ summary, map });
-  const secrets = summary.secrets.filter((s) => !s.test), testKeys = summary.secrets.filter((s) => s.test);
-  const lands = map.lands.filter((l) => l.core > 0);
-  const requests = [...summary.entries].filter((e) => e.kind === "endpoint").sort((a, b) => Number(b.id === summary.watch) - Number(a.id === summary.watch) || b.stops - a.stops);
-  const [all, setAll] = useState(false);
+  const secrets = summary.secrets.filter((s) => !s.test);
   return (
-    <div className="space-y-6 p-4 lg:p-5">
+    <>
       <div className="next"><Title>{move.title}</Title><p className="mt-1.5">{move.why}</p><a className="btn" href={move.href}>{move.button}</a></div>
       {secrets.length > 0 && (
         <section className="flex gap-3 rounded-box border-[1.5px] border-fail p-3.5" aria-label="Secret in the code">
@@ -158,6 +160,21 @@ function Overview({ again, busy }: { again?: () => void; busy: boolean }) {
             <p className="text-small">{secrets.slice(0, 3).map((s) => <code key={`${s.file}${s.line}`} className="mr-2">{s.file}:{s.line}</code>)}{secrets.length > 3 && `and ${secrets.length - 3} more. `}OwnIt hides its value everywhere.</p></div>
         </section>
       )}
+    </>
+  );
+}
+
+function Overview({ start, again, busy }: { start: boolean; again?: () => void; busy: boolean }) {
+  const { summary, map } = useProject();
+  const { counts, calls, ownership } = summary;
+  const unclear = calls.unresolved ?? 0;
+  const testKeys = summary.secrets.filter((s) => s.test);
+  const lands = map.lands.filter((l) => l.core > 0);
+  const requests = [...summary.entries].filter((e) => e.kind === "endpoint").sort((a, b) => Number(b.id === summary.watch) - Number(a.id === summary.watch) || b.stops - a.stops);
+  const [all, setAll] = useState(false);
+  return (
+    <div className="space-y-6 p-4 lg:p-5">
+      {start && <Start />}
       {lands.length > 0 && (
         <section>
           <h2>Your islands</h2>

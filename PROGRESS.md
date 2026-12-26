@@ -29,7 +29,7 @@ Pictures of all screens: `node e2e/shots.mjs <address> <folder> [filter] [sizes]
 The redesign is complete. See UI_MORNING.md. v1 is complete. See MORNING.md for what is weak, and README.md for ideas after v1.
 
 ## Last full check (26 December 2026)
-After the fixes for large projects (Cancel, time limit, start page messages, keys in tests): 301 fast backend tests, 3 slow tests, 33 frontend tests, 17 browser tests, types and lint, all passed.
+After the fixes for large projects (Cancel, time limit, start page messages, keys in tests): 301 fast backend tests, 3 slow tests, 36 frontend tests, 19 browser tests, types and lint, all passed.
 A fresh clone in a folder with a space was installed with `start.cmd` and
 served the demo. `dev.cmd` was tried on port 8392.
 

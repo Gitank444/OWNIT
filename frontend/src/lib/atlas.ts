@@ -36,7 +36,7 @@ function islandShapes(island: Island): Shape[] {
   const { provinces } = island;
   const widths = provinces.map(provinceWidth);
   if (island.folded) {
-    const width = widths[0]! + 12, height = 78;
+    const width = Math.max(182, widths[0]! + 12), height = 78; // room for a name in Break it
     return [{ width, height, place: (x, y, w, h, out, lands) => {
       const rect = { x: x + (w - width) / 2, y: y + (h - height) / 2, width, height };
       lands.set(island.id, rect);

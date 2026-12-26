@@ -3,14 +3,15 @@ import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import type { MapNode } from "../lib/api";
 import { chart, column, FONT, READABLE, place, seeded, startZoom, type Atlas as Sheet, type Rect } from "../lib/atlas";
 import type { Drawing, Island, Link, MapView, ProjectMap, Province } from "../lib/mapModel";
+import { firstWays, summarise } from "../lib/marks";
 import { curve, routers } from "../lib/routes";
 import { Icon, serviceIcon, type IconName } from "./Icon";
 import { STATE_NAMES, StateMark } from "./ui";
 
 /** What a province shows instead of its state, in "Break it" and "Watch a request". */
-export interface Mark { tone: "fail" | "may" | "said" | "now" | "trail" | "target"; text: string; words: string; step?: string; count?: number; delay?: number; door?: boolean }
+export interface Mark { tone: "fail" | "may" | "said" | "now" | "trail" | "target"; text: string; words: string; step?: string; names?: string[]; delay?: number; door?: boolean }
 /** Marks and ways use ids from the code. The map puts them on the file (or folder) that is drawn. */
-export interface Way { from: string; to: string; look: "fail" | "may" | "trail" | "walk"; delay?: number }
+export interface Way { from: string; to: string; look: "fail" | "may" | "trail" | "walk"; delay?: number; turn?: number; dim?: boolean }
 export interface Paint { marks: Map<string, Mark>; ways: Way[]; quiet: "grey" | "pale" }
 
 const MARK_ICON: Record<Mark["tone"], IconName> = { fail: "cross", target: "break", may: "maybe", said: "flag", now: "play", trail: "next" };
@@ -110,11 +111,11 @@ const ProvinceBox = memo(function ProvinceBox({ province: p, rect, paint, mark, 
   );
 });
 
-/** Several names on one small file become a number. The side panel lists them all. */
-const fitted = (mark: Mark, width: number) => { const { text, count = 1, door } = mark; return count > 1 && text.length > ((width - (mark.step ? 72 : 46)) / 8.4) * 1.8 ? `${count} ${door ? "start points" : "functions"}` : text; };
+/** What fits on two lines of the box. The side panel lists all names. */
+const fitted = (mark: Mark, width: number) => summarise(mark.names ?? [mark.text], Math.floor(((width - (mark.step ? 76 : 48)) / 8.6) * 1.8));
 
 /** Long names break after a dot or underscore, and before a slash. */
-const Soft = ({ text }: { text: string }) => <>{text.split(/(?<=[._])|(?=\/)/).map((part, i) => <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>)}</>;
+const Soft = ({ text }: { text: string }) => <>{text.split(/(?<=[A-Za-z0-9][._])|(?=\/)/).map((part, i) => <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>)}</>;
 
 const STREETS = 15;
 /** The functions of a file, small enough to fit inside. They can be read after zooming in. */
@@ -148,17 +149,18 @@ function Streets({ province, rect, cells, cell, choose }: { province: Province; 
 }
 
 /** Lines of one file, or the way of a break or a request. They run in the gaps and never cross a box. */
-function Ways({ sheet, ways }: { sheet: Sheet; ways: { id: string; from: string; to: string; look: Way["look"] | "link" | "unsure"; delay?: number }[] }) {
+function Ways({ sheet, ways }: { sheet: Sheet; ways: { id: string; from: string; to: string; look: Way["look"] | "link" | "unsure"; delay?: number; dim?: boolean }[] }) {
   const router = useMemo(() => routers(sheet).land, [sheet]);
-  const drawn = useMemo(() => ways.flatMap((w) => { const points = router.route(w.from, w.to); return points ? [{ ...w, path: curve(points, 12) }] : []; }), [router, ways]);
+  const drawn = useMemo(() => ways.flatMap((w) => { const points = router.route(w.from, w.to); return points ? [{ ...w, start: points[0]!, path: curve(points, 12) }] : []; }).sort((a, b) => Number(b.dim ?? false) - Number(a.dim ?? false)), [router, ways]);
   return (
     <svg className="pointer-events-none absolute top-0 left-0 overflow-visible" width={sheet.width} height={sheet.height} aria-hidden>
       <defs>
         {(["ink", "fail"] as const).map((c) => <marker key={c} id={`tip-${c}`} viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0.5 L9.5 5 L0 9.5z" fill={`var(--${c})`} /></marker>)}
       </defs>
-      {drawn.map((w) => <path key={`${w.id}-edge`} d={w.path} className="way-edge" data-look={w.look} style={{ animationDelay: `${(w.delay ?? 0) + 0.25}s` }} />)}
-      {drawn.map((w) => <path key={w.id} d={w.path} pathLength={w.look === "fail" || w.look === "walk" ? 1 : undefined} className="way" data-look={w.look} style={{ animationDelay: `${w.delay ?? 0}s` }}
+      {drawn.map((w) => <path key={`${w.id}-edge`} d={w.path} className="way-edge" data-look={w.look} data-dim={w.dim || undefined} style={{ animationDelay: `${(w.delay ?? 0) + 0.25}s` }} />)}
+      {drawn.map((w) => <path key={w.id} d={w.path} pathLength={w.look === "fail" || w.look === "walk" ? 1 : undefined} className="way" data-look={w.look} data-dim={w.dim || undefined} style={{ animationDelay: `${w.delay ?? 0}s` }}
         markerEnd={w.look === "fail" || w.look === "may" ? undefined : "url(#tip-ink)"} />)}
+      {drawn.filter((w) => !w.dim).map((w) => <circle key={`${w.id}-start`} cx={w.start.x} cy={w.start.y} r="6" className="way-start" data-look={w.look} style={{ animationDelay: `${w.delay ?? 0}s` }} />)}
       {drawn.filter((w) => w.look === "walk").map((w) => <circle key={`${w.id}-dot`} r="8" className="traveller" style={{ offsetPath: `path("${w.path}")` }} />)}
     </svg>
   );
@@ -198,10 +200,10 @@ export function Atlas({ map, view, label, className = "", mode = "sail", paint, 
   const box = drawn && chosen ? drawn.drawing.home.get(chosen) ?? null : null;
   const active = paint ? null : box ?? (hovered && drawn?.atlas.provinces.has(hovered) ? hovered : null);
   const ties = useMemo(() => tiesOf(map, drawn?.drawing, active, active === box ? chosen : null), [map, drawn, active, box, chosen]);
-  const ways = useMemo(() => paint ? paint.ways.flatMap((w) => {
+  const ways = useMemo(() => paint ? tidy(paint.ways.flatMap((w) => {
     const from = drawn?.drawing.home.get(w.from), to = drawn?.drawing.home.get(w.to);
     return from && to && from !== to ? [{ ...w, id: `${from}>${to}>${w.look}`, from, to }] : [];
-  }).filter((w, i, all) => all.findIndex((o) => o.id === w.id) === i)
+  }), drawn?.drawing.home.get(paint.ways[0]?.from ?? ""))
     : ties.links.map((l) => ({ id: `${l.from}>${l.to}`, from: l.from, to: l.to, look: l.certain ? "link" as const : "unsure" as const })), [paint, drawn, ties]);
   const marks = useMemo(() => gather(paint, drawn?.drawing), [paint, drawn]);
   const pick = useCallback((id: string) => {
@@ -243,6 +245,13 @@ export function Atlas({ map, view, label, className = "", mode = "sail", paint, 
   );
 }
 
+/** Every line once. A break shows one line to each place, and all of the way that the reader has chosen (the lines that are not dim). */
+function tidy<T extends Way & { id: string }>(ways: T[], root: string | undefined): T[] {
+  const chosen = ways.some((w) => w.dim) ? ways.filter((w) => !w.dim) : [];
+  const kept = new Set([...chosen, ...firstWays(ways.filter((w) => w.look === "fail" || w.look === "may"), root), ...ways.filter((w) => w.look === "trail" || w.look === "walk")]);
+  return ways.filter((w) => kept.has(w)).sort((a, b) => Number(a.dim ?? false) - Number(b.dim ?? false)).filter((w, i, all) => all.findIndex((o) => o.from === w.from && o.to === w.to) === i);
+}
+
 const FIRST: Mark["tone"][] = ["now", "target", "fail", "may", "said", "trail"];
 /** One mark per file: the most important one, with the names of all of them. */
 function gather(paint: Paint | undefined, drawing: Drawing | undefined): Map<string, Mark> {
@@ -256,7 +265,7 @@ function gather(paint: Paint | undefined, drawing: Drawing | undefined): Map<str
     // Start points say more than the functions between them.
     const same = list.filter((m) => m.tone === lead.tone), doors = same.filter((m) => m.door);
     const all = [...new Set((lead.tone === "now" || lead.tone === "target" ? [lead] : doors.length > 0 ? doors : same).map((m) => m.text))];
-    return [id, { ...lead, text: all.join(", "), count: all.length, door: doors.length > 0, words: list.map((m) => m.words).join(", "), delay: Math.min(...list.map((m) => m.delay ?? 0)) }];
+    return [id, { ...lead, text: all.join(", "), names: all, door: doors.length > 0, words: list.map((m) => m.words).join(", "), delay: Math.min(...list.map((m) => m.delay ?? 0)) }];
   });
   if (merged.some(([, m]) => m.tone === "fail" || m.tone === "may")) {
     merged.sort(([, a], [, b]) => (a.delay ?? 0) - (b.delay ?? 0)).forEach(([, m], i) => { m.step = String(i + 1); });

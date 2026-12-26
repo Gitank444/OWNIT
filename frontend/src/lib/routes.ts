@@ -10,19 +10,28 @@ export class Router {
   private readonly xs: number[];
   private readonly ys: number[];
   private readonly free: Uint8Array;
+  private readonly tight: Uint8Array; // crossings right beside a box
   private readonly found = new Map<string, Map<string, Point[]>>();
 
-  constructor(private readonly ends: Map<string, Rect>, walls: Rect[] = [], private readonly margin = 6.5) {
+  constructor(private readonly ends: Map<string, Rect>, walls: Rect[] = [], private readonly margin = 6.5, lanes?: { xs: number[]; ys: number[] }) {
     const all = [...ends.values(), ...walls];
-    const lines = (pick: (r: Rect) => number[]) => {
-      const sorted = all.flatMap(pick).sort((a, b) => a - b);
+    const lines = (pick: (r: Rect) => number[], extra: number[]) => {
+      const sorted = [...all.flatMap(pick), ...extra].sort((a, b) => a - b);
       return sorted.filter((v, i) => i === 0 || v - sorted[i - 1]! > 0.6);
     };
-    this.xs = lines((r) => [r.x - margin, r.x + r.width / 2, r.x + r.width + margin]);
-    this.ys = lines((r) => [r.y - margin, r.y + r.height / 2, r.y + r.height + margin]);
+    this.xs = lines((r) => [r.x - margin, r.x + r.width / 2, r.x + r.width + margin], lanes?.xs ?? []);
+    this.ys = lines((r) => [r.y - margin, r.y + r.height / 2, r.y + r.height + margin], lanes?.ys ?? []);
     this.free = new Uint8Array(this.xs.length * this.ys.length).fill(1);
+    this.tight = new Uint8Array(this.free.length);
+    const near = margin + 1;
     for (const r of all) this.xs.forEach((x, i) => {
-      if (x > r.x - 1 && x < r.x + r.width + 1) this.ys.forEach((y, j) => { if (y > r.y - 1 && y < r.y + r.height + 1) this.free[j * this.xs.length + i] = 0; });
+      if (x < r.x - near || x > r.x + r.width + near) return;
+      this.ys.forEach((y, j) => {
+        if (y < r.y - near || y > r.y + r.height + near) return;
+        const at = j * this.xs.length + i;
+        if (lanes) this.tight[at] = 1; // only where there is another way
+        if (x > r.x - 1 && x < r.x + r.width + 1 && y > r.y - 1 && y < r.y + r.height + 1) this.free[at] = 0;
+      });
     });
   }
 
@@ -42,11 +51,11 @@ export class Router {
     ].filter((d) => this.free[d.at]);
   }
 
-  /** Dijkstra over (crossing, direction). Turns cost extra, so lines stay calm. One run finds the way to every box. */
+  /** Dijkstra over (crossing, direction). Turns cost extra, so lines stay calm, and so does running along a box, because it looks connected. One run finds the way to every box. */
   private explore(from: string): Map<string, Point[]> {
     const start = this.ends.get(from), result = new Map<string, Point[]>();
     if (!start) return result;
-    const { xs, ys, free } = this, w = xs.length, h = ys.length;
+    const { xs, ys, free, tight } = this, w = xs.length, h = ys.length;
     const cost = new Float64Array(w * h * 2).fill(Infinity), back = new Int32Array(w * h * 2).fill(-1);
     const heap: [number, number][] = [];
     const push = (c: number, s: number) => {
@@ -68,7 +77,8 @@ export class Router {
         const ni = i + di, nj = j + dj;
         if (ni < 0 || nj < 0 || ni >= w || nj >= h || !free[nj * w + ni]) continue;
         const next = (nj * w + ni) * 2 + way;
-        const total = c + Math.abs(xs[ni]! - xs[i]!) + Math.abs(ys[nj]! - ys[j]!) + (way === dir ? 0 : 38);
+        const length = Math.abs(xs[ni]! - xs[i]!) + Math.abs(ys[nj]! - ys[j]!);
+        const total = c + length * (tight[at] && tight[nj * w + ni] ? 2.2 : 1) + (way === dir ? 0 : 38);
         if (total < cost[next]! - 1e-9) { cost[next] = total; back[next] = s; push(total, next); }
       }
     }
@@ -119,9 +129,11 @@ export function curve(points: Point[], radius = 18): string {
 /** Ways between islands through the water, and ways between files through the gaps. */
 export function routers(atlas: Atlas): { sea: Router; land: Router } {
   const outside = new Map([...atlas.provinces].filter(([id]) => id.startsWith("pkg:")));
+  // Lines between files may use the open water around each island.
+  const lanes = { xs: atlas.islands.flatMap(({ rect: r }) => [r.x - 20, r.x + r.width + 20]), ys: atlas.islands.flatMap(({ rect: r }) => [r.y - 20, r.y + r.height + 20]) };
   const islands = new Map(atlas.islands.map((p) => [p.island.id, p.rect]));
   return {
     sea: new Router(new Map([...islands, ...outside]), [], 27),
-    land: new Router(atlas.provinces, atlas.islands.flatMap((p) => (p.island.folded ? [] : [p.title, ...(p.note ? [p.note] : [])]))),
+    land: new Router(atlas.provinces, atlas.islands.flatMap((p) => (p.island.folded ? [] : [p.title, ...(p.note ? [p.note] : [])])), 6.5, lanes),
   };
 }
